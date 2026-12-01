@@ -75,11 +75,14 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const { pdfBuffer, filename } = await generateServiceCertificatePdf(customerId, certificateId)
+    const { pdfBuffer, filename, certificate, data } = await generateServiceCertificatePdf(customerId, certificateId)
     return new NextResponse(new Uint8Array(pdfBuffer), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
+        "X-Certificate-Number": certificate.certificateNumber,
+        "X-Verify-Url": data.verifyUrl,
       },
     })
   } catch (error) {

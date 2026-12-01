@@ -1,320 +1,102 @@
 import React from "react"
 import path from "path"
-import {
-  Document,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-  Image,
-  Svg,
-  Path,
-  Link,
-} from "@react-pdf/renderer"
+import { Document, Font, Image, Link, Page, Text, View } from "@react-pdf/renderer"
 
-const GREEN = "#1B4332"
-const GOLD = "#B8954A"
-const DARK = "#1A1A1A"
-const MUTED = "#5C6570"
-const LINE = "#C9CED4"
-const WHITE = "#FFFFFF"
-const PAGE_BG = "#FAFAF8"
+/**
+ * Certificate of Clean Environmental Partnership (portrait A4).
+ *
+ * The background is the approved design (Certificate_B_Clean_Environmental_Partnership.pdf)
+ * rendered at 300 dpi with every variable field blanked out. Only the variable fields are
+ * drawn here, at the exact positions/fonts of the original design.
+ */
 
-function asset(...parts: string[]) {
-  return path.join(process.cwd(), "public", "report-assets", ...parts)
+const font = (f: string) => path.join(process.cwd(), "public", "fonts", f)
+const TEMPLATE = path.join(process.cwd(), "public", "report-assets", "certificate", "cep-template.jpg")
+
+let fontsReady = false
+function registerFonts() {
+  if (fontsReady) return
+  Font.register({
+    family: "Crimson Text",
+    fonts: [
+      { src: font("CrimsonText-Regular.ttf"), fontWeight: 400 },
+      { src: font("CrimsonText-SemiBold.ttf"), fontWeight: 600 },
+      { src: font("CrimsonText-Bold.ttf"), fontWeight: 700 },
+    ],
+  })
+  Font.register({
+    family: "Libre Baskerville",
+    fonts: [
+      { src: font("LibreBaskerville-Regular.ttf"), fontWeight: 400 },
+      { src: font("LibreBaskerville-Bold.ttf"), fontWeight: 700 },
+    ],
+  })
+  Font.registerHyphenationCallback((w) => [w])
+  fontsReady = true
 }
 
-const PAGE_PAD = 14
+const W = 595.28
+const H = 841.89
+const CX = 297.64 // horizontal centre of the page
+const INK = "#111111"
+const BLACK = "#000000"
+const GREY = "#444444"
+const LOC = "#333333"
 
-const styles = StyleSheet.create({
-  page: {
-    fontFamily: "Helvetica",
-    fontSize: 9,
-    color: DARK,
-    backgroundColor: PAGE_BG,
-    padding: PAGE_PAD,
-  },
-  outer: {
-    height: 595.28 - PAGE_PAD * 2,
-    width: 841.89 - PAGE_PAD * 2,
-    borderWidth: 2.4,
-    borderColor: GREEN,
-    padding: 4,
-  },
-  inner: {
-    flex: 1,
-    borderWidth: 1.2,
-    borderColor: GOLD,
-    paddingTop: 16,
-    paddingBottom: 14,
-    paddingHorizontal: 22,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 10,
-  },
-  supported: {
-    fontSize: 7,
-    color: MUTED,
-    textAlign: "right",
-    marginBottom: 4,
-  },
-  title: {
-    fontFamily: "Times-Bold",
-    fontSize: 34,
-    color: GREEN,
-    textAlign: "center",
-    letterSpacing: 2,
-  },
-  subtitleWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 4,
-    marginBottom: 2,
-    gap: 10,
-  },
-  goldLine: {
-    height: 1,
-    width: 88,
-    backgroundColor: GOLD,
-  },
-  subtitle: {
-    fontSize: 10,
-    color: GOLD,
-    fontFamily: "Times-Bold",
-    letterSpacing: 1.4,
-    textAlign: "center",
-  },
-  flourish: {
-    alignSelf: "center",
-    marginBottom: 12,
-  },
-  orgName: {
-    fontSize: 18,
-    fontFamily: "Helvetica-Bold",
-    color: GREEN,
-    textAlign: "center",
-    marginBottom: 8,
-    marginTop: 2,
-  },
-  narrative: {
-    fontSize: 9,
-    lineHeight: 1.45,
-    color: "#3F4A55",
-    textAlign: "center",
-    maxWidth: 620,
-    alignSelf: "center",
-    marginBottom: 16,
-  },
-  panel: {
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 3,
-    overflow: "hidden",
-    marginBottom: 12,
-    backgroundColor: WHITE,
-  },
-  panelHead: {
-    alignSelf: "center",
-    marginTop: -1,
-    backgroundColor: GREEN,
-    paddingVertical: 5,
-    paddingHorizontal: 18,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
-  },
-  panelHeadText: {
-    color: WHITE,
-    fontSize: 8,
-    fontFamily: "Helvetica-Bold",
-    letterSpacing: 1,
-    textAlign: "center",
-  },
-  panelBody: {
-    paddingTop: 14,
-    paddingBottom: 12,
-    paddingHorizontal: 12,
-  },
-  metricsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  metricCard: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: 4,
-  },
-  metricValue: {
-    fontSize: 13,
-    fontFamily: "Helvetica-Bold",
-    color: GREEN,
-    textAlign: "center",
-    marginTop: 6,
-  },
-  metricUnit: {
-    fontSize: 8,
-    color: MUTED,
-    textAlign: "center",
-    marginTop: 1,
-  },
-  metricLabel: {
-    fontSize: 6.5,
-    color: MUTED,
-    textAlign: "center",
-    marginTop: 4,
-    lineHeight: 1.25,
-    fontFamily: "Helvetica-Bold",
-    letterSpacing: 0.3,
-  },
-  certRow: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "stretch",
-  },
-  isoCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: LINE,
-    borderRadius: 3,
-    padding: 8,
-    backgroundColor: "#F7F9F7",
-    alignItems: "center",
-  },
-  isoEyebrow: {
-    fontSize: 6,
-    color: GOLD,
-    fontFamily: "Helvetica-Bold",
-    marginBottom: 3,
-    letterSpacing: 0.4,
-  },
-  isoTitle: {
-    fontSize: 8,
-    fontFamily: "Helvetica-Bold",
-    color: GREEN,
-    textAlign: "center",
-  },
-  isoScope: {
-    fontSize: 6.5,
-    color: MUTED,
-    marginTop: 3,
-    textAlign: "center",
-    lineHeight: 1.25,
-  },
-  bottomRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "flex-end",
-    marginTop: 4,
-  },
-  signBlock: {
-    alignItems: "center",
-    minWidth: 180,
-  },
-  signLine: {
-    width: 150,
-    height: 1,
-    backgroundColor: GOLD,
-    marginTop: 2,
-    marginBottom: 4,
-  },
-  signTitle: {
-    fontSize: 8,
-    fontFamily: "Helvetica-Bold",
-    color: DARK,
-    letterSpacing: 0.4,
-  },
-  signRole: {
-    fontSize: 7,
-    color: MUTED,
-    marginTop: 1,
-    textAlign: "center",
-  },
-  metaStrip: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 18,
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: LINE,
-  },
-  metaText: {
-    fontSize: 6.5,
-    color: MUTED,
-  },
-  metaStrong: {
-    fontSize: 6.5,
-    color: DARK,
-    fontFamily: "Helvetica-Bold",
-  },
-})
+// Advance widths (per 1000 em) for ASCII 32..126 — used to auto-fit long names.
+const CRIMSON_BOLD = [204,188,315,462,453,645,685,195,302,302,406,520,214,317,199,415,503,374,464,445,480,438,449,459,453,442,197,210,453,518,456,342,763,703,591,623,707,584,540,688,710,338,361,703,584,886,759,687,559,713,666,472,649,716,712,1068,750,653,620,303,403,303,379,517,241,475,551,441,541,450,371,474,577,319,298,605,326,867,591,511,554,504,454,383,356,585,583,859,591,531,420,320,152,320,557]
+const CRIMSON_SEMI = [204,174,313,461,446,630,665,196,274,275,405,519,208,316,187,406,493,371,493,493,493,493,493,493,493,493,186,210,453,516,455,318,763,719,572,624,691,570,525,686,691,315,354,689,570,892,735,677,533,727,669,480,648,716,698,1053,734,642,607,269,399,270,379,571,241,441,513,425,508,426,341,466,564,276,268,582,288,824,570,495,527,505,420,369,342,542,547,796,553,500,421,283,142,282,508]
+const LIBRE_BOLD = [266,311,392,702,644,712,891,213,343,343,492,560,262,457,260,477,755,436,651,637,664,595,674,516,635,674,284,295,593,618,593,403,1061,809,797,823,919,764,689,876,945,429,407,822,755,1145,940,943,717,949,815,663,827,880,805,1227,848,760,797,392,477,392,492,730,299,574,674,564,694,585,443,610,714,361,331,664,355,1106,727,660,697,674,498,466,382,709,624,891,648,646,568,354,295,354,562]
+// Crimson Text uses 1024 units/em; the tables above are already scaled to 1000.
 
-function GoldFlourish() {
-  return (
-    <Svg width={28} height={10} viewBox="0 0 28 10" style={styles.flourish}>
-      <Path d="M2 5 H11" stroke={GOLD} strokeWidth={1} />
-      <Path d="M14 2 L16 5 L14 8 L12 5 Z" fill={GOLD} />
-      <Path d="M17 5 H26" stroke={GOLD} strokeWidth={1} />
-    </Svg>
-  )
+function measure(table: number[], text: string, size: number, letterSpacing = 0) {
+  let w = 0
+  let n = 0
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!
+    w += c >= 32 && c < 127 ? table[c - 32] : 600
+    n++
+  }
+  return (w * size) / 1000 + letterSpacing * n
 }
 
-function IconCircle({ children }: { children: React.ReactNode }) {
+/** Crimson Text / Libre Baskerville line box (ascent − descent) in em — matches the design's text boxes. */
+const CRIMSON_LH = 1331 / 1024
+const LIBRE_LH = 1.24
+
+type Abs = {
+  children: React.ReactNode
+  top: number
+  /** centre x */
+  cx: number
+  width: number
+  size: number
+  family: "Crimson Text" | "Libre Baskerville"
+  weight: 400 | 600 | 700
+  color: string
+  letterSpacing?: number
+  lineHeight?: number
+}
+
+function Centered({ children, top, cx, width, size, family, weight, color, letterSpacing, lineHeight }: Abs) {
   return (
-    <View
+    <Text
       style={{
-        width: 28,
-        height: 28,
-        borderRadius: 14,
-        backgroundColor: "#E8F2EA",
-        alignItems: "center",
-        justifyContent: "center",
+        position: "absolute",
+        top,
+        left: cx - width / 2 + (letterSpacing ? letterSpacing / 2 : 0),
+        width,
+        textAlign: "center",
+        fontFamily: family,
+        fontWeight: weight,
+        fontSize: size,
+        color,
+        letterSpacing,
+        lineHeight,
       }}
     >
       {children}
-    </View>
-  )
-}
-
-function BinIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24">
-      <Path d="M6 8h12l-1 12H7L6 8zM9 8V6h6v2M4 8h16" stroke={GREEN} strokeWidth={1.6} fill="none" />
-    </Svg>
-  )
-}
-
-function ButtsIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24">
-      <Path d="M3 13h12v4H3zM15 13h4v4h-4zM20 11c1-2 2-3.5 3-5" stroke={GREEN} strokeWidth={1.5} fill="none" />
-    </Svg>
-  )
-}
-
-function RecycleIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24">
-      <Path
-        d="M7 8l2-4h6l2 4M4 13l-2 4h7m9-4l2 4h-7M9 20l3-4 3 4"
-        stroke={GREEN}
-        strokeWidth={1.4}
-        fill="none"
-      />
-    </Svg>
-  )
-}
-
-function LoopIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24">
-      <Path d="M4 12a8 8 0 0114-5l2 2M20 12a8 8 0 01-14 5l-2-2" stroke={GREEN} strokeWidth={1.4} fill="none" />
-      <Path d="M20 4v5h-5M4 20v-5h5" stroke={GREEN} strokeWidth={1.4} fill="none" />
-    </Svg>
+    </Text>
   )
 }
 
@@ -328,149 +110,167 @@ export interface ServiceCertificateData {
   microplasticUpcycledKg: number
   recycledPercent: number
   issuedBy: string
+  /** e.g. "28 Sep 2026" */
   issueDate: string
+  /** e.g. "28 Sep 2027" */
   validTill: string
   customerId: string
   logoUrl?: string | null
   verifyUrl: string
+  /** PNG data URL of the static QR code that encodes `verifyUrl`. */
+  qrDataUrl: string
   phone?: string
 }
 
+const fmtKg = (n: number) =>
+  `${(Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} KG`
+const fmtInt = (n: number) => Math.max(0, Math.round(Number(n) || 0)).toLocaleString("en-IN")
+
+/** Company name: one line in the box, shrinking from 27pt; wraps to two lines only for very long names. */
+function CompanyName({ name }: { name: string }) {
+  const MAX_W = 420
+  const CENTRE_Y = 238.65 // vertical centre of the name line in the design
+  const natural = measure(CRIMSON_BOLD, name, 27)
+  let size = natural > MAX_W ? Math.max(14, (27 * MAX_W) / natural) : 27
+  let lines = 1
+  if (measure(CRIMSON_BOLD, name, size) > MAX_W) {
+    size = 15
+    lines = 2
+  }
+  const lineHeight = lines === 2 ? 1.12 : CRIMSON_LH
+  const blockH = size * lineHeight * lines
+  return (
+    <Centered
+      top={CENTRE_Y - blockH / 2}
+      cx={CX}
+      width={MAX_W + 8}
+      size={size}
+      family="Crimson Text"
+      weight={700}
+      color={INK}
+      lineHeight={lineHeight}
+    >
+      {name}
+    </Centered>
+  )
+}
+
+function Location({ text }: { text: string }) {
+  const value = text.toUpperCase()
+  const MAX_W = 420
+  const CENTRE_Y = 275.45
+  let size = 14.25
+  let ls = 2.57
+  const w = measure(CRIMSON_SEMI, value, size, ls)
+  if (w > MAX_W) {
+    const k = Math.max(0.5, MAX_W / w)
+    size *= k
+    ls *= k
+  }
+  return (
+    <Centered
+      top={CENTRE_Y - (size * CRIMSON_LH) / 2}
+      cx={CX}
+      width={MAX_W + 20}
+      size={size}
+      family="Crimson Text"
+      weight={600}
+      color={LOC}
+      letterSpacing={ls}
+    >
+      {value}
+    </Centered>
+  )
+}
+
+function Metric({ value, cx, top }: { value: string; cx: number; top: number }) {
+  const MAX_W = 220
+  let size = 18.75
+  const w = measure(LIBRE_BOLD, value, size)
+  if (w > MAX_W) size = (size * MAX_W) / w
+  const centreY = top + (18.75 * LIBRE_LH) / 2
+  return (
+    <Centered
+      top={centreY - (size * LIBRE_LH) / 2}
+      cx={cx}
+      width={MAX_W + 10}
+      size={size}
+      family="Libre Baskerville"
+      weight={700}
+      color={BLACK}
+    >
+      {value}
+    </Centered>
+  )
+}
+
 export function CertificateOfServicesPdf({ data }: { data: ServiceCertificateData }) {
-  const waste = Number(data.totalWasteKg || 0)
-  const butts = Math.max(0, Math.round(Number(data.cigaretteButts || 0)))
-  const micro = Number(data.microplasticUpcycledKg || 0)
+  registerFonts()
+  const company = (data.companyName || "Partner Organization").trim()
+  const recycled = Number.isFinite(Number(data.recycledPercent)) ? Number(data.recycledPercent) : 80
 
-  const isos = [
-    { standard: "ISO 9001:2015", scope: "Quality Management System" },
-    { standard: "ISO 14001:2015", scope: "Environmental Management System" },
-    { standard: "ISO 45001:2018", scope: "Occupational Health & Safety\nManagement System" },
-  ]
-
-  const metrics = [
-    {
-      icon: <BinIcon />,
-      value: `${waste.toFixed(2)} KG`,
-      label: "CIGARETTE WASTE\nCOLLECTED",
-    },
-    {
-      icon: <ButtsIcon />,
-      value: butts.toLocaleString("en-IN"),
-      label: "NO. OF CIGARETTE\nBUTTS COLLECTED",
-    },
-    {
-      icon: <RecycleIcon />,
-      value: `${micro.toFixed(2)} KG`,
-      label: "MICROPLASTIC\nRECYCLED",
-    },
-    {
-      icon: <LoopIcon />,
-      value: `${data.recycledPercent || 80}%`,
-      label: "RECYCLED INTO\nSUSTAINABLE PRODUCTS",
-    },
-  ]
+  // Metric grid: columns split at x = 297.8 between x = 63 and 532.5.
+  const LEFT = 180.4
+  const RIGHT = 415.2
 
   return (
-    <Document title={`Certificate of Clean Environmental Partnership — ${data.companyName}`}>
-      <Page size="A4" orientation="landscape" wrap={false} style={styles.page}>
-        <View style={styles.outer} wrap={false}>
-          <View style={styles.inner} wrap={false}>
-            <View style={styles.header}>
-              <Image
-                src={asset("buffindia-logo-brand.png")}
-                style={{ width: 148, height: 62, objectFit: "contain" }}
-              />
-            </View>
+    <Document
+      title={`Clean Environmental Partnership Certificate — ${company}`}
+      author="Buffindia Receptacles Pvt. Ltd."
+      subject={`Certificate No. ${data.certificateNumber}`}
+      creator="Buffindia Impact Portal"
+      producer="Buffindia Impact Portal"
+    >
+      <Page size={[W, H]} style={{ padding: 0 }}>
+        <View style={{ width: W, height: H, position: "relative" }}>
+        <Image src={TEMPLATE} style={{ position: "absolute", top: 0, left: 0, width: W, height: H }} />
 
-            <Text style={styles.title}>CERTIFICATE</Text>
-            <View style={styles.subtitleWrap}>
-              <View style={styles.goldLine} />
-              <Text style={styles.subtitle}>OF CLEAN ENVIRONMENTAL PARTNERSHIP</Text>
-              <View style={styles.goldLine} />
-            </View>
-            <GoldFlourish />
+        <CompanyName name={company} />
+        <Location text={data.location || "India"} />
 
-            <Text style={styles.orgName}>{data.companyName || "Partner Organization"}</Text>
-            <Text style={styles.narrative}>
-              is an esteemed partner of Buffindia Receptacles Pvt. Ltd. for responsible cigarette waste
-              management and contributing to a cleaner, healthier and more sustainable environment. This
-              partnership supports the circular economy and drives measurable environmental and social
-              impact.
-            </Text>
+        <Metric value={fmtKg(data.totalWasteKg)} cx={LEFT} top={420.3} />
+        <Metric value={fmtInt(data.cigaretteButts)} cx={RIGHT} top={420.3} />
+        <Metric value={fmtKg(data.microplasticUpcycledKg)} cx={LEFT} top={469.0} />
+        <Metric value={`${recycled}%`} cx={RIGHT} top={469.0} />
 
-            <View style={styles.panel}>
-              <View style={styles.panelHead}>
-                <Text style={styles.panelHeadText}>YOUR IMPACT WITH BUFFINDIA</Text>
-              </View>
-              <View style={styles.panelBody}>
-                <View style={styles.metricsRow}>
-                  {metrics.map((m) => (
-                    <View key={m.label} style={styles.metricCard}>
-                      <IconCircle>{m.icon}</IconCircle>
-                      <Text style={styles.metricValue}>{m.value}</Text>
-                      <Text style={styles.metricLabel}>{m.label}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            </View>
+        {/* Static QR → direct verification URL (clickable in PDF viewers too). */}
+        <Link
+          src={data.verifyUrl}
+          style={{ position: "absolute", top: 632, left: 273.5, width: 48.5, height: 48.5 }}
+        >
+          <Image src={data.qrDataUrl} style={{ width: 48.5, height: 48.5 }} />
+        </Link>
 
-            <View style={styles.panel}>
-              <View style={styles.panelHead}>
-                <Text style={styles.panelHeadText}>YOUR CERTIFICATIONS</Text>
-              </View>
-              <View style={styles.panelBody}>
-                <View style={styles.certRow}>
-                  {isos.map((iso) => (
-                    <View key={iso.standard} style={styles.isoCard}>
-                      <Text style={styles.isoEyebrow}>ISO CERTIFIED</Text>
-                      <Text style={styles.isoTitle}>{iso.standard}</Text>
-                      <Text style={styles.isoScope}>{iso.scope}</Text>
-                    </View>
-                  ))}
-                  <View style={[styles.isoCard, { flex: 1.15 }]}>
-                    <Text style={styles.isoEyebrow}>GRS CERTIFIED</Text>
-                    <Text style={styles.isoTitle}>Global Recycled Standard</Text>
-                    <Text style={styles.isoScope}>GRS CERTIFICATE NO.{"\n"}ACL25050801</Text>
-                  </View>
-                </View>
-              </View>
-            </View>
+        <View
+          style={{
+            position: "absolute",
+            top: 703.4,
+            left: 40,
+            width: W - 80,
+            flexDirection: "row",
+            justifyContent: "center",
+            alignItems: "flex-end",
+          }}
+        >
+          <Text style={{ fontFamily: "Libre Baskerville", fontSize: 8.625, color: GREY }}>Certificate No.: </Text>
+          <Text style={{ fontFamily: "Libre Baskerville", fontWeight: 700, fontSize: 8.625, color: BLACK }}>
+            {data.certificateNumber}
+          </Text>
+          <Text style={{ fontFamily: "Libre Baskerville", fontSize: 8.625, color: "#9a9a9a", marginHorizontal: 9 }}>
+            |
+          </Text>
+          <Text style={{ fontFamily: "Libre Baskerville", fontSize: 8.625, color: GREY }}>Customer ID: </Text>
+          <Text style={{ fontFamily: "Libre Baskerville", fontWeight: 700, fontSize: 8.625, color: BLACK }}>
+            {data.customerId}
+          </Text>
+        </View>
 
-            <View style={styles.bottomRow}>
-              <View style={styles.signBlock}>
-                <Image
-                  src={asset("ketan-signature.png")}
-                  style={{ width: 120, height: 28, objectFit: "contain", marginBottom: 2 }}
-                />
-                <View style={styles.signLine} />
-                <Text style={styles.signTitle}>KETAN PRAJAPATI</Text>
-                <Text style={styles.signRole}>Founder & CEO</Text>
-                <Text style={styles.signRole}>Buffindia Receptacles Pvt. Ltd.</Text>
-              </View>
-            </View>
-
-            <View style={styles.metaStrip}>
-              <Text style={styles.metaText}>
-                Cert No. <Text style={styles.metaStrong}>{data.certificateNumber}</Text>
-              </Text>
-              <Text style={styles.metaText}>
-                Issued <Text style={styles.metaStrong}>{data.issueDate}</Text>
-              </Text>
-              <Text style={styles.metaText}>
-                Valid <Text style={styles.metaStrong}>{data.validTill || "Lifetime"}</Text>
-              </Text>
-              <Text style={styles.metaText}>
-                ID <Text style={styles.metaStrong}>{data.customerId}</Text>
-              </Text>
-              <Text style={styles.metaText}>
-                Location <Text style={styles.metaStrong}>{data.location || "India"}</Text>
-              </Text>
-              <Link src={data.verifyUrl}>
-                <Text style={[styles.metaStrong, { color: GREEN }]}>Verify online</Text>
-              </Link>
-            </View>
-          </View>
+        <Centered top={748.6} cx={156.75} width={180} size={9.75} family="Libre Baskerville" weight={700} color={INK}>
+          {data.issueDate}
+        </Centered>
+        <Centered top={787.7} cx={156.75} width={180} size={7.5} family="Libre Baskerville" weight={400} color={GREY}>
+          {`Valid until ${data.validTill}`}
+        </Centered>
         </View>
       </Page>
     </Document>

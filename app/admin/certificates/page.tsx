@@ -20,6 +20,8 @@ import {
   FileBadge2,
   CheckCircle2,
   AlertCircle,
+  QrCode,
+  ExternalLink,
 } from "lucide-react"
 import { buildCertificateEmailHtml } from "@/lib/certificate-email"
 import { AdminPrintSlip } from "@/components/admin/admin-print-slip"
@@ -42,6 +44,25 @@ type CustomerOption = {
   status: string
 }
 
+const verifyPath = (certificateNumber: string) => `/certificate/verify/${encodeURIComponent(certificateNumber)}`
+
+/** Downloads the static QR PNG (direct verification URL) for a certificate. */
+async function downloadQr(certificateNumber: string) {
+  const res = await fetch(`/api/admin/certificates/qr?certificateNumber=${encodeURIComponent(certificateNumber)}`)
+  if (!res.ok) {
+    const err = await res.json().catch(() => null)
+    throw new Error(err?.error || "QR download failed")
+  }
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `${certificateNumber}-QR.png`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+const isServices = (type: string | null | undefined) => String(type || "").toLowerCase() === "services"
+
 export default function AdminCertificatesPage() {
   const [rows, setRows] = useState<CertRow[]>([])
   const [customers, setCustomers] = useState<CustomerOption[]>([])
@@ -50,6 +71,7 @@ export default function AdminCertificatesPage() {
   const [busy, setBusy] = useState<"generate" | "email" | null>(null)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
   const [slipOpen, setSlipOpen] = useState(false)
+  const [lastIssued, setLastIssued] = useState<{ number: string; verifyUrl: string } | null>(null)
   const [slipMeta, setSlipMeta] = useState<{ companyName: string; customerId: string; filename: string } | null>(null)
 
   const load = async () => {
@@ -89,6 +111,7 @@ export default function AdminCertificatesPage() {
     }
     setBusy("generate")
     setResult(null)
+    setLastIssued(null)
     try {
       const res = await fetch(
         `/api/admin/certificates/pdf?customerId=${encodeURIComponent(customerId)}&type=services`,
@@ -97,6 +120,9 @@ export default function AdminCertificatesPage() {
         const errBody = await res.json().catch(() => null)
         throw new Error(errBody?.error || "Generate failed")
       }
+      const certNo = res.headers.get("X-Certificate-Number")
+      const verifyUrl = res.headers.get("X-Verify-Url")
+      setLastIssued(certNo ? { number: certNo, verifyUrl: verifyUrl || verifyPath(certNo) } : null)
       const blob = await res.blob()
       const disposition = res.headers.get("Content-Disposition")
       const filenameMatch = disposition?.match(/filename="(.+)"/)
@@ -279,6 +305,38 @@ export default function AdminCertificatesPage() {
               </Button>
             </div>
 
+            {lastIssued && (
+              <div className="space-y-2 rounded-xl border border-[#DCE8DC] bg-[#F7FBF7] px-3 py-3 text-sm">
+                <p className="text-[12px] text-[#4B5650]">
+                  Certificate No. <span className="font-mono font-semibold text-[#1E2622]">{lastIssued.number}</span>
+                  <br />
+                  QR on the PDF opens{" "}
+                  <span className="break-all font-mono text-[11px] text-[#1B7339]">{lastIssued.verifyUrl}</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full"
+                    onClick={() =>
+                      downloadQr(lastIssued.number).catch((e) =>
+                        setResult({ ok: false, text: e instanceof Error ? e.message : "QR download failed" }),
+                      )
+                    }
+                  >
+                    <QrCode className="mr-1.5 h-3.5 w-3.5" />
+                    Download QR
+                  </Button>
+                  <Button size="sm" variant="outline" className="rounded-full" asChild>
+                    <a href={verifyPath(lastIssued.number)} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                      Open verify page
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {result && (
               <div
                 className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-sm ${
@@ -346,7 +404,31 @@ export default function AdminCertificatesPage() {
                       {r.customerId}
                     </p>
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {isServices(r.type) && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full"
+                          title="Download static QR (direct verification link)"
+                          onClick={() =>
+                            downloadQr(r.certificateNumber).catch((e) =>
+                              setResult({ ok: false, text: e instanceof Error ? e.message : "QR download failed" }),
+                            )
+                          }
+                        >
+                          <QrCode className="mr-1.5 h-3.5 w-3.5" />
+                          QR
+                        </Button>
+                        <Button size="sm" variant="outline" className="rounded-full" asChild>
+                          <a href={verifyPath(r.certificateNumber)} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                            Verify
+                          </a>
+                        </Button>
+                      </>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"

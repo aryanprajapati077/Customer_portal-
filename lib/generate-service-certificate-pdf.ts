@@ -1,12 +1,19 @@
 import React from "react"
-import { renderToBuffer } from "@react-pdf/renderer"
+import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer"
 import { sql } from "@/lib/db"
 import { syncServiceCertificate } from "@/lib/sync-certificates"
 import { CertificateOfServicesPdf } from "@/lib/certificate-of-services-pdf"
 import { getIndianFiscalYear } from "@/lib/kraftreborn"
-import { parseLocation, formatInstallDate, formatCustomerCode } from "@/lib/esg-metrics"
-import { loadLogoForPdf } from "@/lib/resolve-logo"
-import { absoluteUrl } from "@/lib/site-config"
+import { parseLocation, formatCustomerCode } from "@/lib/esg-metrics"
+import {
+  BUTTS_PER_KG,
+  MICROPLASTIC_RATIO,
+  RECYCLED_PERCENT,
+  certificateQrDataUrl,
+  certificateVerifyUrl,
+  formatCertDate,
+  recordCertificateSnapshot,
+} from "@/lib/certificate-verify"
 
 export async function generateServiceCertificatePdf(customerId: string, certificateId?: string) {
   const sync = await syncServiceCertificate(customerId)
@@ -46,61 +53,64 @@ export async function generateServiceCertificatePdf(customerId: string, certific
   if (!customer) throw new Error(`Customer ${customerId} not found`)
 
   const totalWaste = Number(sync.totalWaste) || 0
-  const cigaretteButts = Math.round(totalWaste * 3000)
-  const microplasticUpcycledKg = +(totalWaste * 0.8).toFixed(2)
+  const cigaretteButts = Math.round(totalWaste * BUTTS_PER_KG)
+  const microplasticUpcycledKg = +(totalWaste * MICROPLASTIC_RATIO).toFixed(2)
 
   const location =
     [customer.city, customer.state].filter(Boolean).join(", ") ||
     parseLocation(customer.address).replace("\n", ", ")
 
-  const certificateNumber = String(cert.certificateNumber || sync.certNumber || "BUFF-CEP-001")
-  const verifyUrl = absoluteUrl(
-    `/api/customer/certificate-pdf?customerId=${encodeURIComponent(customer.id)}&type=services`,
-  )
+  const certificateNumber = String(cert.certificateNumber || sync.certNumber || "").trim()
+  if (!certificateNumber) throw new Error("Certificate number missing")
 
-  const issueDateRaw = (sync as { issueDate?: Date }).issueDate || cert.issueDate || new Date()
-  const issueDate =
-    formatInstallDate(
-      issueDateRaw instanceof Date ? issueDateRaw.toISOString() : String(issueDateRaw),
-    ) || new Date(String(issueDateRaw)).toLocaleDateString("en-IN")
-
-  const syncValidLabel = (sync as { validUntilLabel?: string }).validUntilLabel
-  const rawValid = String(cert.validUntil || "").trim()
-  let validTill = syncValidLabel || rawValid || "1 year"
-  if (!syncValidLabel && rawValid && !/^lifetime$/i.test(rawValid)) {
-    const t = Date.parse(rawValid)
-    if (!Number.isNaN(t)) {
-      validTill = new Date(t).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    }
+  const issueRaw = (sync as { issueDate?: Date }).issueDate || cert.issueDate || new Date()
+  const issueDateObj = issueRaw instanceof Date ? issueRaw : new Date(String(issueRaw))
+  const validRaw = (sync as { validUntil?: Date }).validUntil || cert.validUntil
+  let validUntilObj: Date | null = validRaw instanceof Date ? validRaw : validRaw ? new Date(String(validRaw)) : null
+  if (!validUntilObj || Number.isNaN(validUntilObj.getTime())) {
+    validUntilObj = new Date(issueDateObj)
+    validUntilObj.setFullYear(validUntilObj.getFullYear() + 1)
   }
-  if (/^lifetime$/i.test(validTill)) validTill = "1 year"
 
-  const logo = await loadLogoForPdf(customer.logoUrl)
+  const companyName = customer.companyName?.trim() || customer.tradeName?.trim() || "Partner Organization"
+  const verifyUrl = certificateVerifyUrl(certificateNumber)
   const data = {
     certificateNumber,
-    companyName: customer.companyName?.trim() || customer.tradeName?.trim() || "Partner Organization",
-    location: location || "India",
+    companyName,
+    location: location && location !== "Not provided" ? location : "India",
     fiscalYear: getIndianFiscalYear(),
     totalWasteKg: totalWaste,
     cigaretteButts,
     microplasticUpcycledKg,
-    recycledPercent: 80,
+    recycledPercent: RECYCLED_PERCENT,
     issuedBy: "Ketan Prajapati",
-    issueDate,
-    validTill,
+    issueDate: formatCertDate(issueDateObj),
+    validTill: formatCertDate(validUntilObj),
     customerId: formatCustomerCode(customer.id) || customer.id,
-    logoUrl: logo?.dataUrl || null,
+    logoUrl: null,
     verifyUrl,
+    qrDataUrl: await certificateQrDataUrl(certificateNumber),
     phone: customer.phone || "+91 9512120366",
   }
 
   const pdfBuffer = await renderToBuffer(
-    React.createElement(CertificateOfServicesPdf, { data }) as React.ReactElement,
+    React.createElement(CertificateOfServicesPdf, { data }) as unknown as React.ReactElement<DocumentProps>,
   )
+
+  // Save exactly what is printed so the QR verification page shows the same figures.
+  await recordCertificateSnapshot({
+    certificateNumber,
+    certificateId: String(cert.id),
+    customerId: customer.id,
+    companyName,
+    location: data.location,
+    totalWasteKg: totalWaste,
+    cigaretteButts,
+    microplasticKg: microplasticUpcycledKg,
+    recycledPercent: RECYCLED_PERCENT,
+    issueDate: issueDateObj,
+    validUntil: validUntilObj,
+  })
 
   const certName = "Certificate of Clean Environmental Partnership"
 

@@ -6,12 +6,12 @@ import { Document, Font, Image, Link, Page, Text, View } from "@react-pdf/render
  * Certificate of Clean Environmental Partnership (portrait A4).
  *
  * The background is the approved design (Certificate_B_Clean_Environmental_Partnership.pdf)
- * rendered at 300 dpi with every variable field blanked out. Only the variable fields are
+ * rendered at 4K (~460 dpi, lossless PNG) with every variable field blanked out. Only the variable fields are
  * drawn here, at the exact positions/fonts of the original design.
  */
 
 const font = (f: string) => path.join(process.cwd(), "public", "fonts", f)
-const TEMPLATE = path.join(process.cwd(), "public", "report-assets", "certificate", "cep-template.jpg")
+const TEMPLATE = path.join(process.cwd(), "public", "report-assets", "certificate", "cep-template.png")
 
 let fontsReady = false
 function registerFonts() {
@@ -129,7 +129,7 @@ const fmtInt = (n: number) => Math.max(0, Math.round(Number(n) || 0)).toLocaleSt
 /** Company name: one line in the box, shrinking from 27pt; wraps to two lines only for very long names. */
 function CompanyName({ name }: { name: string }) {
   const MAX_W = 420
-  const CENTRE_Y = 238.65 // vertical centre of the name line in the design
+  const CENTRE_Y = 239.4 // vertical centre of the name line in the design
   const natural = measure(CRIMSON_BOLD, name, 27)
   let size = natural > MAX_W ? Math.max(14, (27 * MAX_W) / natural) : 27
   let lines = 1
@@ -158,7 +158,7 @@ function CompanyName({ name }: { name: string }) {
 function Location({ text }: { text: string }) {
   const value = text.toUpperCase()
   const MAX_W = 420
-  const CENTRE_Y = 275.45
+  const CENTRE_Y = 276.6
   let size = 14.25
   let ls = 2.57
   const w = measure(CRIMSON_SEMI, value, size, ls)
@@ -228,10 +228,10 @@ export function CertificateOfServicesPdf({ data }: { data: ServiceCertificateDat
         <CompanyName name={company} />
         <Location text={data.location || "India"} />
 
-        <Metric value={fmtKg(data.totalWasteKg)} cx={LEFT} top={420.3} />
-        <Metric value={fmtInt(data.cigaretteButts)} cx={RIGHT} top={420.3} />
-        <Metric value={fmtKg(data.microplasticUpcycledKg)} cx={LEFT} top={469.0} />
-        <Metric value={`${recycled}%`} cx={RIGHT} top={469.0} />
+        <Metric value={fmtKg(data.totalWasteKg)} cx={LEFT} top={421.0} />
+        <Metric value={fmtInt(data.cigaretteButts)} cx={RIGHT} top={421.0} />
+        <Metric value={fmtKg(data.microplasticUpcycledKg)} cx={LEFT} top={469.8} />
+        <Metric value={`${recycled}%`} cx={RIGHT} top={469.8} />
 
         {/* Static QR → direct verification URL (clickable in PDF viewers too). */}
         <Link
@@ -265,7 +265,7 @@ export function CertificateOfServicesPdf({ data }: { data: ServiceCertificateDat
           </Text>
         </View>
 
-        <Centered top={748.6} cx={156.75} width={180} size={9.75} family="Libre Baskerville" weight={700} color={INK}>
+        <Centered top={749.3} cx={156.75} width={180} size={9.75} family="Libre Baskerville" weight={700} color={INK}>
           {data.issueDate}
         </Centered>
         <Centered top={787.7} cx={156.75} width={180} size={7.5} family="Libre Baskerville" weight={400} color={GREY}>

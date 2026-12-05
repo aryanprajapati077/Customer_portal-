@@ -4,6 +4,7 @@ export const ADMIN_PERMISSIONS = [
   { key: "overview", label: "Overview", href: "/admin" },
   { key: "analytics", label: "Portal Analytics", href: "/admin/analytics" },
   { key: "customers", label: "Customers", href: "/admin/customers" },
+  { key: "vault", label: "Vault", href: "/admin/vault" },
   { key: "group-clients", label: "Group Clients", href: "/admin/group-clients" },
   { key: "kr-credits", label: "KR Credits", href: "/admin/kr-credits" },
   { key: "kr-credits", label: "KR Support", href: "/admin/kr-credits/unlock-requests" },

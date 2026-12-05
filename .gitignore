@@ -35,3 +35,6 @@ public/uploads/
 
 # local import / review artifacts
 /outputs/
+
+# private vault files when R2 is not configured (local dev)
+/.vault-storage/

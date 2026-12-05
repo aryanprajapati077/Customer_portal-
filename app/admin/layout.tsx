@@ -40,6 +40,7 @@ import {
   Recycle,
   Images,
   FileText,
+  FolderLock,
   type LucideIcon,
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
@@ -84,6 +85,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     label: "Clients",
     items: [
       { href: "/admin/customers", label: "Customers", icon: Users },
+      { href: "/admin/vault", label: "Vault", icon: FolderLock, keywords: ["documents", "files", "agreements", "invoices"] },
       { href: "/admin/group-clients", label: "Group Clients", icon: UsersRound },
       { href: "/admin/kr-credits", label: "KR Credits", icon: Coins },
       {

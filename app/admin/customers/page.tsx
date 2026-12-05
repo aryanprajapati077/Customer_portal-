@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Loader2, Plus, Search, Users, Download, Table2, Mail, Trash2, Building2, UserCheck, MailWarning } from "lucide-react"
+import { Loader2, Plus, Search, Users, Download, Table2, Mail, Trash2, Building2, UserCheck, MailWarning, UserCircle2, ExternalLink } from "lucide-react"
 import { AdminPageHeader } from "@/components/admin/admin-list-card"
 import {
   CreateCustomerForm,
@@ -1436,6 +1436,21 @@ export default function AdminCustomersPage() {
                         {selected.companyName}
                       </SheetTitle>
                       <p className="mt-1 text-sm font-semibold text-[#1b7339]">{selected.id}</p>
+                      <Button
+                        asChild
+                        size="sm"
+                        className="mt-3 rounded-full bg-[#1B7339] hover:bg-[#145a2c]"
+                      >
+                        <a
+                          href={`/admin/customers/${encodeURIComponent(selected.id)}/profile`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <UserCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                          Customer profile
+                          <ExternalLink className="ml-1.5 h-3 w-3 opacity-70" />
+                        </a>
+                      </Button>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Badge
                           variant="outline"

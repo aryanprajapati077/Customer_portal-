@@ -155,7 +155,7 @@ function buildSummary(p: CustomerProfile) {
     `${c.companyName} (${c.id})${c.city ? ` — ${c.city}${c.state ? `, ${c.state}` : ""}` : ""}`,
     `Service: ${status} · Installed ${fmtDate(c.serviceStartDate)} · Contract till ${fmtDate(c.contractEndDate)}`,
     `Kiosks: ${k.total}${types.length ? ` (${types.join(", ")})` : ""}`,
-    `Service amount: ${fmtInr(c.serviceAmount)}${c.serviceAmountNote ? ` (${c.serviceAmountNote})` : ""}`,
+    `Price: ${fmtInr(c.serviceAmount)}${c.serviceAmountNote ? ` (${c.serviceAmountNote})` : ""}`,
     `Collected: ${fmtKg(p.collections.totalKg)} total · ${fmtKg(p.collections.last90Kg)} in last 90 days · last on ${fmtDate(p.collections.lastDate)}`,
     `Kraftreborn: balance ${fmtInr(kr.balance)}${kr.locked ? " (locked)" : ""} · ${kr.claimsDone} claim(s) done ${fmtInr(kr.claimedAmount)} · ${kr.claimsPending} pending ${fmtInr(kr.pendingAmount)}`,
   ]
@@ -833,7 +833,7 @@ function ServiceAmountStat({
   if (editing) {
     return (
       <div className="space-y-2 rounded-[16px] bg-white p-4 shadow-[0_0.5px_1px_rgba(0,0,0,0.04),0_2px_12px_rgba(0,0,0,0.04)]">
-        <p className="text-[12px] font-medium text-[#6e6e73]">Service amount (₹)</p>
+        <p className="text-[12px] font-medium text-[#6e6e73]">Price (₹)</p>
         <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="e.g. 36000" className="h-8" autoFocus />
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note e.g. per year + GST" className="h-8 text-[12px]" />
         {err ? <p className="text-[11px] text-[#C62828]">{err}</p> : null}
@@ -851,7 +851,7 @@ function ServiceAmountStat({
 
   return (
     <div className="group relative">
-      <Stat label="Service amount" value={fmtInr(c.serviceAmount)} sub={c.serviceAmountNote || (c.serviceAmount == null ? "Not set yet" : undefined)} />
+      <Stat label="Price" value={fmtInr(c.serviceAmount)} sub={c.serviceAmountNote || (c.serviceAmount == null ? "Not set yet" : undefined)} />
       <button
         type="button"
         onClick={() => {
@@ -860,7 +860,7 @@ function ServiceAmountStat({
           setEditing(true)
         }}
         className="absolute right-3 top-3 rounded-full p-1.5 text-[#86868b] hover:bg-[#f3faf4] hover:text-[#1B7339] print:hidden"
-        aria-label="Edit service amount"
+        aria-label="Edit price"
       >
         <Pencil className="h-3.5 w-3.5" />
       </button>

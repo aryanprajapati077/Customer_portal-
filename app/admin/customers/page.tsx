@@ -96,6 +96,8 @@ type CustomerRow = {
   monthlyTarget?: number
   kraftrebornCredits?: number
   welcomeEmailSentAt?: string | null
+  serviceAmount?: number | null
+  serviceAmountNote?: string | null
   updatedAt: string
 }
 
@@ -184,6 +186,8 @@ function EditableCustomerSheet({
     kraftrebornCredits: String(
       customer.kraftrebornCredits != null ? Math.floor(customer.kraftrebornCredits) : 0,
     ),
+    serviceAmount: customer.serviceAmount != null ? String(customer.serviceAmount) : "",
+    serviceAmountNote: customer.serviceAmountNote || "",
   })
   const [collectionPocs, setCollectionPocs] = useState<CollectionPocForm[]>(() =>
     parseCollectionPocs(customer.collectionPocs),
@@ -228,6 +232,8 @@ function EditableCustomerSheet({
       kraftrebornCredits: String(
         customer.kraftrebornCredits != null ? Math.floor(customer.kraftrebornCredits) : 0,
       ),
+      serviceAmount: customer.serviceAmount != null ? String(customer.serviceAmount) : "",
+      serviceAmountNote: customer.serviceAmountNote || "",
     })
     setCollectionPocs(parseCollectionPocs(customer.collectionPocs))
     setLogoPreview(customer.logoUrl || "")
@@ -314,6 +320,13 @@ function EditableCustomerSheet({
         }))
         .filter((p) => p.name || p.email || p.number)
 
+      const priceText = draft.serviceAmount.replace(/[,₹\s]/g, "")
+      const price = priceText === "" ? null : Number(priceText)
+      if (price !== null && (!Number.isFinite(price) || price < 0)) {
+        setError("Price must be a positive number")
+        return
+      }
+
       const payload = {
         id: customer.id,
         companyName: draft.companyName.trim(),
@@ -347,6 +360,8 @@ function EditableCustomerSheet({
         serviceStatus: draft.serviceStatus,
         contractEndDate: draft.contractEndDate || null,
         kraftrebornCredits: Math.max(0, Math.floor(Number(draft.kraftrebornCredits) || 0)),
+        serviceAmount: price,
+        serviceAmountNote: draft.serviceAmountNote.trim() || null,
         ...(logoBase64 ? { logoBase64 } : {}),
         ...(clearLogo ? { clearLogo: true } : {}),
       }
@@ -592,6 +607,26 @@ function EditableCustomerSheet({
                 }))
               }}
             />,
+          )}
+          {row(
+            "Price (₹)",
+            <div className="space-y-1.5">
+              <Input
+                className={inputClass}
+                inputMode="decimal"
+                value={draft.serviceAmount}
+                onChange={(e) => set("serviceAmount", e.target.value)}
+                placeholder="e.g. 36000"
+              />
+              <Input
+                className={inputClass}
+                value={draft.serviceAmountNote}
+                onChange={(e) => set("serviceAmountNote", e.target.value)}
+                placeholder="Note, e.g. per year + GST"
+                maxLength={300}
+              />
+              <p className="px-1 text-[11px] text-[#6B6B6B]">Shown on the Customer Profile.</p>
+            </div>,
           )}
           {row(
             "No. of Kiosk",

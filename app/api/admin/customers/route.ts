@@ -54,7 +54,9 @@ async function ensureCustomerColumns() {
       ADD COLUMN IF NOT EXISTS "kraftrebornCredits" DOUBLE PRECISION DEFAULT 0,
       ADD COLUMN IF NOT EXISTS "krCreditsLocked" BOOLEAN NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS "krCreditsLockedAt" TIMESTAMP(3),
-      ADD COLUMN IF NOT EXISTS "krCreditsLockedReason" TEXT
+      ADD COLUMN IF NOT EXISTS "krCreditsLockedReason" TEXT,
+      ADD COLUMN IF NOT EXISTS "serviceAmount" DOUBLE PRECISION,
+      ADD COLUMN IF NOT EXISTS "serviceAmountNote" TEXT
   `,
       )
       .then(() =>
@@ -208,7 +210,8 @@ export async function GET(request: NextRequest) {
              "serviceStatus", "contractEndDate",
              "totalWasteCollected", "disposalUnitInstalled", "monthlyTarget",
              "kraftrebornCredits", "updatedAt", "createdAt",
-             "isGroup", "parentCustomerId", "welcomeEmailSentAt"
+             "isGroup", "parentCustomerId", "welcomeEmailSentAt",
+             "serviceAmount", "serviceAmountNote"
       FROM "Customer"
       ${where}
       ORDER BY id ASC
@@ -623,6 +626,23 @@ export async function PATCH(request: NextRequest) {
       values.push(name)
     }
     if (body?.tradeName !== undefined) setText("tradeName", body.tradeName)
+    if (body?.serviceAmount !== undefined) {
+      // Price shown on the Customer Profile; blank clears it.
+      const raw = body.serviceAmount
+      let amount: number | null = null
+      if (raw !== null && String(raw).trim() !== "") {
+        amount = Number(String(raw).replace(/[,₹\s]/g, ""))
+        if (!Number.isFinite(amount) || amount < 0) {
+          return NextResponse.json({ success: false, error: "Price must be a positive number" }, { status: 400 })
+        }
+      }
+      updates.push(`"serviceAmount" = $${i++}`)
+      values.push(amount)
+    }
+    if (body?.serviceAmountNote !== undefined) {
+      updates.push(`"serviceAmountNote" = $${i++}`)
+      values.push(String(body.serviceAmountNote ?? "").trim().slice(0, 300) || null)
+    }
     if (body?.gstin !== undefined) {
       updates.push(`gstin = $${i++}`)
       values.push(String(body.gstin || "").trim().toUpperCase() || null)

@@ -44,7 +44,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   let amount: number | null = null
   if (raw !== null && raw !== undefined && String(raw).trim() !== "") {
     amount = Number(String(raw).replace(/[,₹\s]/g, ""))
-    if (!Number.isFinite(amount) || amount < 0) return fail("Service amount must be a positive number")
+    if (!Number.isFinite(amount) || amount < 0) return fail("Price must be a positive number")
   }
   const note = String(body.serviceAmountNote ?? "").trim().slice(0, 300) || null
   try {

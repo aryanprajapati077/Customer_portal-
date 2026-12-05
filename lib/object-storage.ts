@@ -15,7 +15,7 @@ function trimSlashes(value: string) {
   return value.replace(/^\/+|\/+$/g, "")
 }
 
-export function getR2Config() {
+function getR2Config() {
   const accountId = process.env.R2_ACCOUNT_ID?.trim()
   const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim()
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim()
@@ -36,7 +36,7 @@ export function getR2Config() {
   }
 }
 
-export function getR2Client(config: NonNullable<ReturnType<typeof getR2Config>>) {
+function getR2Client(config: NonNullable<ReturnType<typeof getR2Config>>) {
   const g = globalThis as typeof globalThis & { __buffR2?: S3Client }
   if (!g.__buffR2) {
     g.__buffR2 = new S3Client({

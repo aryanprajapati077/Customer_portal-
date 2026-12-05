@@ -4,67 +4,43 @@ import path from "path"
 import { randomBytes, randomUUID } from "crypto"
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 import { sql } from "@/lib/db"
-import { getR2Client, getR2Config } from "@/lib/object-storage"
 
 /**
- * Customer document vault. Files live in a private Cloudflare R2 bucket under
- * vault/<customerId>/<fy>/<folder>/… and every download goes through an
- * admin-authenticated route.
+ * Customer document vault. Files live in the vault's own private Cloudflare R2 bucket
+ * (VAULT_R2_*, a separate Cloudflare account) under vault/<customerId>/<fy>/<folder>/…,
+ * and every download goes through an admin-authenticated route.
  *
- * Storage: the VAULT_R2_* variables point at a dedicated R2 bucket (its own Cloudflare
- * account). Files uploaded before that bucket existed live in the main assets bucket
- * (R2_*), so reads and deletes fall back to it. Without either (local dev) files go
- * to ./.vault-storage.
+ * The vault never uses the main R2 bucket (R2_*): that one holds product images and other
+ * site assets and is left completely alone. Without VAULT_R2_* the vault stores files in
+ * ./.vault-storage in local dev, and refuses to store anything on Vercel.
  */
 
 type VaultStore = { client: S3Client; bucket: string }
 
-function vaultR2Config() {
+/** The vault bucket, or null when VAULT_R2_* is not configured. */
+function vaultStore(): VaultStore | null {
   const accountId = process.env.VAULT_R2_ACCOUNT_ID?.trim()
   const accessKeyId = process.env.VAULT_R2_ACCESS_KEY_ID?.trim()
   const secretAccessKey = process.env.VAULT_R2_SECRET_ACCESS_KEY?.trim()
   const bucket = process.env.VAULT_R2_BUCKET_NAME?.trim()
-  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) return null
-  return { accountId, accessKeyId, secretAccessKey, bucket }
-}
-
-/** The dedicated vault bucket, or null when VAULT_R2_* is not configured. */
-function dedicatedStore(): VaultStore | null {
-  const config = vaultR2Config()
-  if (!config) return null
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
+    if (process.env.VERCEL) throw new Error("Vault storage is not configured (VAULT_R2_* environment variables).")
+    return null
+  }
   const g = globalThis as typeof globalThis & { __buffVaultR2?: S3Client }
   if (!g.__buffVaultR2) {
     g.__buffVaultR2 = new S3Client({
       region: "auto",
-      endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
-      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      credentials: { accessKeyId, secretAccessKey },
     })
   }
-  return { client: g.__buffVaultR2, bucket: config.bucket }
+  return { client: g.__buffVaultR2, bucket }
 }
 
-/** The main assets bucket, where vault files were kept before the dedicated bucket. */
-function legacyStore(): VaultStore | null {
-  const config = getR2Config()
-  if (!config) return null
-  return { client: getR2Client(config), bucket: config.bucket }
-}
-
-/** Where new uploads go. */
-function primaryStore(): VaultStore | null {
-  return dedicatedStore() ?? legacyStore()
-}
-
-function isMissingObject(error: unknown) {
-  const e = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } }
-  return e?.name === "NoSuchKey" || e?.Code === "NoSuchKey" || e?.$metadata?.httpStatusCode === 404
-}
-
-async function getFromStore(store: VaultStore, key: string): Promise<Buffer> {
-  const res = await store.client.send(new GetObjectCommand({ Bucket: store.bucket, Key: key }))
-  const bytes = await res.Body?.transformToByteArray()
-  if (!bytes) throw new Error("Vault file is empty")
-  return Buffer.from(bytes)
+/** Vault objects always live under vault/. */
+function isVaultKey(key: string) {
+  return key.startsWith("vault/") && !key.includes("..")
 }
 
 /** Folders every financial year starts with, always listed first and in this order. */
@@ -300,7 +276,8 @@ export async function deleteVaultFolder(customerId: string, fy: string, name: st
 }
 
 async function putObject(key: string, body: Buffer, contentType: string) {
-  const store = primaryStore()
+  if (!isVaultKey(key)) throw new Error("Not a vault file")
+  const store = vaultStore()
   if (!store) {
     const file = path.join(LOCAL_ROOT, key)
     await mkdir(path.dirname(file), { recursive: true })
@@ -319,29 +296,23 @@ async function putObject(key: string, body: Buffer, contentType: string) {
 }
 
 export async function readVaultObject(key: string): Promise<Buffer> {
-  const dedicated = dedicatedStore()
-  const legacy = legacyStore()
-  if (!dedicated && !legacy) return readFile(path.join(LOCAL_ROOT, key))
-  if (dedicated) {
-    try {
-      return await getFromStore(dedicated, key)
-    } catch (error) {
-      if (!legacy || !isMissingObject(error)) throw error
-    }
-  }
-  return getFromStore(legacy!, key)
+  if (!isVaultKey(key)) throw new Error("Not a vault file")
+  const store = vaultStore()
+  if (!store) return readFile(path.join(LOCAL_ROOT, key))
+  const res = await store.client.send(new GetObjectCommand({ Bucket: store.bucket, Key: key }))
+  const bytes = await res.Body?.transformToByteArray()
+  if (!bytes) throw new Error("Vault file is empty")
+  return Buffer.from(bytes)
 }
 
 async function removeObject(key: string) {
-  const stores = [dedicatedStore(), legacyStore()].filter((s): s is VaultStore => Boolean(s))
-  if (!stores.length) {
+  if (!isVaultKey(key)) throw new Error("Not a vault file")
+  const store = vaultStore()
+  if (!store) {
     await unlink(path.join(LOCAL_ROOT, key)).catch(() => undefined)
     return
   }
-  // Deleting a key that is not there succeeds on R2, so clear it from both buckets.
-  await Promise.all(
-    stores.map((store) => store.client.send(new DeleteObjectCommand({ Bucket: store.bucket, Key: key }))),
-  )
+  await store.client.send(new DeleteObjectCommand({ Bucket: store.bucket, Key: key }))
 }
 
 export async function saveVaultFile(options: {

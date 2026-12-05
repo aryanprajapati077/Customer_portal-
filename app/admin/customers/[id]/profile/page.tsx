@@ -8,6 +8,7 @@ import {
   CalendarClock,
   Check,
   Copy,
+  Download,
   ExternalLink,
   FileText,
   FolderLock,
@@ -645,19 +646,26 @@ export default function CustomerProfilePage() {
                 id: d.id,
                 name: d.name,
                 meta: [d.number, fmtDate(d.date)].filter(Boolean).join(" · "),
-                url: d.url,
+                href: docUrl(c.id, { kind: "certificate", certificateId: d.id }),
+                downloadHref: docUrl(c.id, { kind: "certificate", certificateId: d.id, download: "1" }),
               }))}
             />
-            <DocList
-              title="Reports"
-              icon={<Package className="h-3.5 w-3.5" />}
-              items={profile.documents.reports.map((d) => ({
-                id: d.id,
-                name: d.name,
-                meta: [d.period, fmtDate(d.date)].filter(Boolean).join(" · "),
-                url: d.url,
-              }))}
-            />
+            <div>
+              <DocList
+                title="Reports"
+                icon={<Package className="h-3.5 w-3.5" />}
+                items={profile.documents.reports.map((d) => ({
+                  id: d.id,
+                  name: d.name,
+                  meta: fmtDate(d.date),
+                  href: docUrl(c.id, { kind: "report", reportId: d.id, format: "pdf" }),
+                  downloadHref: docUrl(c.id, { kind: "report", reportId: d.id, format: "pdf", download: "1" }),
+                  excelHref: docUrl(c.id, { kind: "report", reportId: d.id, format: "excel" }),
+                  locationHref: c.isGroup ? docUrl(c.id, { kind: "report", reportId: d.id, format: "location" }) : undefined,
+                }))}
+              />
+              <ReportForMonth customerId={c.id} isGroup={c.isGroup} />
+            </div>
           </div>
         </div>
       </Section>
@@ -682,38 +690,108 @@ function ProfileLink({ id }: { id: string }) {
   )
 }
 
-function DocList({
-  title,
-  icon,
-  items,
-}: {
-  title: string
-  icon: ReactNode
-  items: { id: string; name: string; meta: string; url: string | null }[]
-}) {
+function docUrl(customerId: string, q: Record<string, string>) {
+  return `/api/admin/customers/${encodeURIComponent(customerId)}/documents?${new URLSearchParams(q).toString()}`
+}
+
+type DocItem = {
+  id: string
+  name: string
+  meta: string
+  /** Opens the PDF in a new tab */
+  href: string
+  downloadHref?: string
+  excelHref?: string
+  locationHref?: string
+}
+
+const docAction =
+  "rounded-full px-2 py-0.5 text-[11px] font-medium text-[#1B7339] hover:bg-[#eef7ef] print:hidden"
+
+function DocList({ title, icon, items }: { title: string; icon: ReactNode; items: DocItem[] }) {
   return (
     <div>
       <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#6e6e73]">
         {icon} {title} <span className="font-normal normal-case">({items.length})</span>
       </p>
       {items.length ? (
-        <ul className="space-y-1.5">
+        <ul className="max-h-[420px] divide-y divide-[#f2f1ee] overflow-y-auto pr-1 print:max-h-none">
           {items.map((d) => (
-            <li key={d.id} className="flex items-center justify-between gap-2 text-[13px]">
-              {d.url ? (
-                <a href={d.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-[#1B7339] hover:underline">
-                  {d.name}
-                </a>
-              ) : (
-                <span className="min-w-0 truncate">{d.name}</span>
-              )}
+            <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-[13px]">
+              <a
+                href={d.href}
+                target="_blank"
+                rel="noreferrer"
+                className="min-w-0 flex-1 truncate text-[#1d1d1f] hover:text-[#1B7339] hover:underline"
+                title={`Open ${d.name}`}
+              >
+                {d.name}
+              </a>
               <span className="shrink-0 text-[11px] text-[#86868b]">{d.meta}</span>
+              <span className="flex shrink-0 items-center">
+                <a href={d.href} target="_blank" rel="noreferrer" className={docAction} title="Open PDF">
+                  PDF
+                </a>
+                {d.excelHref ? (
+                  <a href={d.excelHref} className={docAction} title="Download Excel">
+                    Excel
+                  </a>
+                ) : null}
+                {d.locationHref ? (
+                  <a href={d.locationHref} className={docAction} title="Download location-wise Excel">
+                    Location
+                  </a>
+                ) : null}
+                {d.downloadHref ? (
+                  <a href={d.downloadHref} className={cn(docAction, "px-1.5")} title="Download PDF" aria-label="Download PDF">
+                    <Download className="h-3.5 w-3.5" />
+                  </a>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-[13px] text-[#86868b]">None yet.</p>
       )}
+    </div>
+  )
+}
+
+/** Any month's report on demand — the same cumulative report the monthly email sends. */
+function ReportForMonth({ customerId, isGroup }: { customerId: string; isGroup: boolean }) {
+  const now = new Date()
+  const max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+  const [month, setMonth] = useState(max)
+  const valid = /^\d{4}-\d{2}$/.test(month) && month <= max
+  const href = (format: string) => docUrl(customerId, { kind: "report", period: month, format })
+  const btn =
+    "inline-flex h-8 items-center rounded-full border border-[#dce8dc] bg-white px-3 text-[12px] font-medium text-[#1B7339] hover:bg-[#f3faf4] aria-disabled:pointer-events-none aria-disabled:opacity-40"
+  return (
+    <div className="mt-3 rounded-xl bg-[#f7fbf7] p-3 print:hidden">
+      <p className="mb-2 text-[12px] font-semibold text-[#1d1d1f]">Get report for any month</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="month"
+          value={month}
+          max={max}
+          onChange={(e) => setMonth(e.target.value)}
+          className="h-8 w-[150px] bg-white text-[13px]"
+          aria-label="Report month"
+        />
+        <a href={valid ? href("pdf") : undefined} target="_blank" rel="noreferrer" aria-disabled={!valid} className={btn}>
+          <FileText className="mr-1 h-3.5 w-3.5" /> PDF
+        </a>
+        <a href={valid ? href("excel") : undefined} aria-disabled={!valid} className={btn}>
+          Excel
+        </a>
+        {isGroup ? (
+          <a href={valid ? href("location") : undefined} aria-disabled={!valid} className={btn}>
+            Location-wise
+          </a>
+        ) : null}
+      </div>
+      <p className="mt-1.5 text-[11px] text-[#86868b]">Cumulative from installation to the end of the chosen month.</p>
     </div>
   )
 }

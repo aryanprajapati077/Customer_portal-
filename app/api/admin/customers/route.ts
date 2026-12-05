@@ -629,6 +629,18 @@ export async function PATCH(request: NextRequest) {
     }
     if (body?.city !== undefined) setText("city", body.city)
     if (body?.state !== undefined) setText("state", body.state)
+    if (body?.city !== undefined || body?.state !== undefined) {
+      // Reports print the location from address; keep it in step with city/state
+      // (it is set to "City, State" on create and was never updated on edit).
+      const part = (raw: unknown, col: string) => {
+        if (raw === undefined) return `NULLIF(TRIM(${col}), '')`
+        values.push(raw == null ? null : String(raw).trim() || null)
+        return `$${i++}::text`
+      }
+      const cityExpr = part(body.city, "city")
+      const stateExpr = part(body.state, "state")
+      updates.push(`address = COALESCE(NULLIF(CONCAT_WS(', ', ${cityExpr}, ${stateExpr}), ''), address)`)
+    }
     if (body?.latitude !== undefined) {
       const raw = body.latitude
       const n = raw == null || raw === "" ? null : Number(raw)

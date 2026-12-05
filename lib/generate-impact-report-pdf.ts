@@ -46,7 +46,9 @@ export async function generateImpactReportPdf(
 
   const [customerRows, aggregateRows] = await Promise.all([
     sql`
-      SELECT id, "companyName", address, "joinDate", "serviceStartDate", "disposalUnitInstalled",
+      SELECT id, "companyName",
+             -- city/state are what admins edit; address is only a fallback for old rows
+             COALESCE(NULLIF(CONCAT_WS(', ', NULLIF(TRIM(city), ''), NULLIF(TRIM(state), '')), ''), address) AS address, "joinDate", "serviceStartDate", "disposalUnitInstalled",
              "totalWasteCollected", "kraftrebornCredits", "contactPerson", email, "logoUrl"
       FROM "Customer"
       WHERE id = ${customerId}

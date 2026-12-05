@@ -45,7 +45,9 @@ function isExpired(validUntil: Date | null, now = new Date()): boolean {
 export async function syncServiceCertificate(customerId: string) {
   const [customerRows, collectionRows] = await Promise.all([
     sql`
-      SELECT id, "companyName", address, "joinDate", "totalWasteCollected"
+      SELECT id, "companyName",
+             -- city/state are what admins edit; address is only a fallback for old rows
+             COALESCE(NULLIF(CONCAT_WS(', ', NULLIF(TRIM(city), ''), NULLIF(TRIM(state), '')), ''), address) AS address, "joinDate", "totalWasteCollected"
       FROM "Customer"
       WHERE id = ${customerId}
       LIMIT 1

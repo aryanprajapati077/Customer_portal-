@@ -48,6 +48,18 @@ export async function GET(request: NextRequest) {
 
 const cleanFy = (raw: unknown) => (parseFy(raw) == null ? null : String(raw).trim())
 
+/** A readable reason for a storage failure, so a misconfigured bucket is obvious in the UI. */
+function storageErrorMessage(e: unknown) {
+  const err = e as { name?: string; Code?: string; message?: string }
+  const code = `${err?.name || ""} ${err?.Code || ""} ${err?.message || ""}`
+  if (/not configured/i.test(code)) return "Vault storage is not configured: VAULT_R2_* variables are missing on this deployment."
+  if (/InvalidAccessKeyId|SignatureDoesNotMatch|Unauthorized/i.test(code))
+    return "Vault storage rejected the keys: check VAULT_R2_ACCESS_KEY_ID and VAULT_R2_SECRET_ACCESS_KEY."
+  if (/NoSuchBucket/i.test(code)) return "Vault bucket not found: check VAULT_R2_BUCKET_NAME."
+  if (/AccessDenied/i.test(code)) return "Vault storage denied access: the R2 token needs read and write on the vault bucket."
+  return `Upload failed${err?.name ? ` (${err.name})` : ""}`
+}
+
 /** Multipart upload: customerId, fy ("2025-26"), folder, file (one or more). */
 export async function POST(request: NextRequest) {
   const a = await auth(request)
@@ -81,7 +93,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, files: saved })
   } catch (e) {
     console.error("Vault upload error:", e)
-    return fail("Upload failed", 500)
+    return fail(storageErrorMessage(e), 500)
   }
 }
 

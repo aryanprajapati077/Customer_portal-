@@ -3,6 +3,7 @@ import { mkdir, readFile, unlink, writeFile } from "fs/promises"
 import path from "path"
 import { randomBytes, randomUUID } from "crypto"
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { sql } from "@/lib/db"
 
 /**
@@ -40,7 +41,8 @@ function vaultStore(): VaultStore | null {
 
 /** Vault objects always live under vault/. */
 function isVaultKey(key: string) {
-  return key.startsWith("vault/") && !key.includes("..")
+  // Block path traversal (a ".." segment), not filenames that merely contain dots like "PM...jpeg".
+  return key.startsWith("vault/") && !key.split("/").some((seg) => seg === ".." || seg === "." || seg === "")
 }
 
 /** Folders every financial year starts with, always listed first and in this order. */
@@ -245,8 +247,11 @@ export async function listVaultCustomers(q: string) {
        LEFT JOIN (SELECT "customerId", COUNT(*) AS n, MAX("createdAt") AS last FROM "VaultFile" GROUP BY "customerId") v
          ON v."customerId" = c.id
       WHERE $1 = '%%' OR LOWER(c.id) LIKE $1 OR LOWER(c."companyName") LIKE $1 OR LOWER(COALESCE(c.city,'')) LIKE $1
-      ORDER BY COALESCE(v.n, 0) DESC, c."companyName" ASC
-      LIMIT 300`,
+      -- Every customer in the customer list, in ID order (BI001, BI002 …), then group IDs (BIG01 …).
+      ORDER BY CASE WHEN c.id ~ '^BI[0-9]+$' THEN 0 ELSE 1 END,
+               NULLIF(regexp_replace(c.id, '[^0-9]', '', 'g'), '')::int NULLS LAST,
+               c.id ASC
+      LIMIT 5000`,
     [like],
   )
 }
@@ -303,6 +308,31 @@ export async function readVaultObject(key: string): Promise<Buffer> {
   const bytes = await res.Body?.transformToByteArray()
   if (!bytes) throw new Error("Vault file is empty")
   return Buffer.from(bytes)
+}
+
+/**
+ * A short-lived signed link straight to the vault bucket, for files too large to pass
+ * through a Vercel function (4.5 MB response limit). Null in local dev without R2.
+ */
+export async function vaultSignedUrl(
+  key: string,
+  options: { fileName: string; contentType: string; inline: boolean; expiresIn?: number },
+): Promise<string | null> {
+  if (!isVaultKey(key)) throw new Error("Not a vault file")
+  const store = vaultStore()
+  if (!store) return null
+  const disposition = `${options.inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(options.fileName)}`
+  return getSignedUrl(
+    store.client,
+    new GetObjectCommand({
+      Bucket: store.bucket,
+      Key: key,
+      ResponseContentDisposition: disposition,
+      ResponseContentType: options.inline ? options.contentType : "application/octet-stream",
+      ResponseCacheControl: "private, no-store",
+    }),
+    { expiresIn: options.expiresIn ?? 300 },
+  )
 }
 
 async function removeObject(key: string) {

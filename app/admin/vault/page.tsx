@@ -170,10 +170,12 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
                   {r.fileCount ? <FolderOpen className="h-5 w-5" /> : <Folder className="h-5 w-5" />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium text-[#1d1d1f]">{r.companyName}</p>
+                  <p className="truncate text-[14px] font-medium text-[#1d1d1f]">
+                    <span className="mr-1.5 font-semibold text-[#1B7339]">{r.id}</span>
+                    {r.companyName}
+                  </p>
                   <p className="truncate text-[12px] text-[#86868b]">
-                    {r.id}
-                    {r.city ? ` · ${r.city}` : ""}
+                    {r.city || "—"}
                     {r.isGroup ? " · Group" : ""}
                   </p>
                 </div>

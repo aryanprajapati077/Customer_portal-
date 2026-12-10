@@ -32,6 +32,7 @@ import {
 import { AdminPageHeader, AdminSearchInput } from "@/components/admin/admin-list-card"
 import { AdminEmptyState, AdminRefreshButton } from "@/components/admin/admin-ui"
 import { cn } from "@/lib/utils"
+import { ONBOARDING_ID, ONBOARDING_LABEL } from "@/lib/vault-onboarding"
 
 type VaultCustomer = {
   id: string
@@ -106,6 +107,7 @@ function Vault() {
 function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
   const [q, setQ] = useState("")
   const [rows, setRows] = useState<VaultCustomer[]>([])
+  const [onboarding, setOnboarding] = useState<{ fileCount: number; lastUpload: string | null } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -117,6 +119,7 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
       const data = await res.json()
       if (!res.ok || !data.success) throw new Error(data.error || "Could not load vault")
       setRows(data.customers)
+      setOnboarding(data.onboarding ?? null)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load vault")
     } finally {
@@ -154,6 +157,25 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
             {rows.length} customers{q ? " match" : ""} · {withFiles} with files
           </p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {!q && (
+              <button
+                type="button"
+                onClick={() => onOpen(ONBOARDING_ID)}
+                className={cn(card, "flex items-center gap-3 p-4 text-left ring-1 ring-[#f6d8bf] transition hover:ring-[#f26a1b]")}
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#fff1e6] text-[#f26a1b]">
+                  <FolderOpen className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-medium text-[#1d1d1f]">{ONBOARDING_LABEL}</p>
+                  <p className="truncate text-[12px] text-[#86868b]">Quotations &amp; proposals for clients without a customer ID</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-[14px] font-semibold text-[#1d1d1f]">{onboarding?.fileCount ?? 0}</p>
+                  <p className="text-[11px] text-[#86868b]">{onboarding?.lastUpload ? fmtDate(onboarding.lastUpload) : "files"}</p>
+                </div>
+              </button>
+            )}
             {rows.map((r) => (
               <button
                 key={r.id}
@@ -352,7 +374,8 @@ function CustomerVault({
     }
   }
 
-  const name = customer?.companyName ?? customerId
+  const isOnboarding = customerId === ONBOARDING_ID
+  const name = isOnboarding ? ONBOARDING_LABEL : customer?.companyName ?? customerId
   const crumbs: { label: string; onClick?: () => void }[] = [
     { label: "All customers", onClick: onBack },
     { label: name, onClick: fy ? () => go(null, null) : undefined },
@@ -382,17 +405,19 @@ function CustomerVault({
           <h1 className="admin-page-title">{title}</h1>
           <p className="admin-page-desc">
             {fy ? `${name} · ` : ""}
-            {customerId}
+            {isOnboarding ? "One folder per client" : customerId}
             {customer?.city ? ` · ${customer.city}` : ""} ·{" "}
             {fy ? `${yearFiles.length} file${yearFiles.length === 1 ? "" : "s"} in ${fy}` : `${files.length} file${files.length === 1 ? "" : "s"}`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm" className="rounded-full">
-            <a href={`/admin/customers/${encodeURIComponent(customerId)}/profile`} target="_blank" rel="noreferrer">
-              Customer profile <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-            </a>
-          </Button>
+          {!isOnboarding && (
+            <Button asChild variant="outline" size="sm" className="rounded-full">
+              <a href={`/admin/customers/${encodeURIComponent(customerId)}/profile`} target="_blank" rel="noreferrer">
+                Customer profile <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+              </a>
+            </Button>
+          )}
           <AdminRefreshButton loading={loading} onClick={load} />
         </div>
       </div>

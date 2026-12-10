@@ -12,6 +12,7 @@ import {
   listVault,
   listVaultCustomers,
   moveVaultFile,
+  onboardingSummary,
   parseFy,
   saveVaultFile,
 } from "@/lib/vault"
@@ -39,7 +40,8 @@ export async function GET(request: NextRequest) {
       if (!(await customerExists(customerId))) return fail("Customer not found", 404)
       return NextResponse.json({ success: true, ...(await listVault(customerId)), maxBytes: VAULT_MAX_BYTES })
     }
-    return NextResponse.json({ success: true, customers: await listVaultCustomers(sp.get("q") || "") })
+    const [customers, onboarding] = await Promise.all([listVaultCustomers(sp.get("q") || ""), onboardingSummary()])
+    return NextResponse.json({ success: true, customers, onboarding })
   } catch (e) {
     console.error("Vault GET error:", e)
     return fail("Server error", 500)

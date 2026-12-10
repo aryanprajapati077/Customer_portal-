@@ -20,6 +20,10 @@ export const DEFAULT_ADVANCE_RATE = 30000
 /** Cigarette butts per smoker per year — from the samples (1,932 smokers → 17,38,800 butts). */
 export const BUTTS_PER_SMOKER = 900
 
+/** Flexible collection add-ons (₹ / month, ex-GST); monthly collection is included in the service. */
+export const DEFAULT_FORTNIGHTLY_PRICE = 2500
+export const DEFAULT_WEEKLY_PRICE = 7500
+
 export type PreServiceConfig = {
   mode: "single" | "multi"
   surveyDateTo: string
@@ -47,6 +51,10 @@ export type PreServiceConfig = {
   recBasic: number | null
   recAdvance: number | null
   showComparison: boolean
+  /** Flexible collection options (Monthly included · Fortnightly · Weekly) on the commercials page */
+  showCollection: boolean
+  fortnightlyPrice: number | null
+  weeklyPrice: number | null
 }
 
 export function defaultPreService(): PreServiceConfig {
@@ -57,6 +65,7 @@ export function defaultPreService(): PreServiceConfig {
     basicUnits: null, basicPrice: null, advanceUnits: null, advancePrice: null,
     buttsPerYear: null, customerLogo: "",
     recBasic: null, recAdvance: null, showComparison: true,
+    showCollection: true, fortnightlyPrice: DEFAULT_FORTNIGHTLY_PRICE, weeklyPrice: DEFAULT_WEEKLY_PRICE,
   }
 }
 
@@ -101,6 +110,10 @@ export function coercePreService(raw: unknown): PreServiceConfig {
     recBasic: num(r.recBasic),
     recAdvance: num(r.recAdvance),
     showComparison: r.showComparison !== false,
+    showCollection: r.showCollection !== false,
+    // Older saved proposals have no prices yet → defaults; a cleared field stays empty ("On request").
+    fortnightlyPrice: "fortnightlyPrice" in r ? num(r.fortnightlyPrice) : DEFAULT_FORTNIGHTLY_PRICE,
+    weeklyPrice: "weeklyPrice" in r ? num(r.weeklyPrice) : DEFAULT_WEEKLY_PRICE,
   }
 }
 

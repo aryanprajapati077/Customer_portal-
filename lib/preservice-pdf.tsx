@@ -63,6 +63,72 @@ function Logo({ x, y, w = 138 }: { x: number; y: number; w?: number }) {
   return <Image src={img("logo.png")} style={{ position: "absolute", left: x, top: y, width: w, height: (w * 196) / 600 }} />
 }
 
+const COVER_LH = 1.15
+
+/** Split `text` into `n` lines (at spaces) with the narrowest widest line. */
+function splitLines(words: string[], n: number, size: number, bold: boolean): string[] {
+  if (n <= 1 || words.length <= 1) return [words.join(" ")]
+  let best: string[] = [words.join(" ")]
+  let bestW = Infinity
+  for (let i = 1; i < words.length; i++) {
+    const head = words.slice(0, i).join(" ")
+    const rest = splitLines(words.slice(i), n - 1, size, bold)
+    const w = Math.max(textWidth(head, size, bold), ...rest.map((l) => textWidth(l, size, bold)))
+    if (w < bestW) { bestW = w; best = [head, ...rest] }
+  }
+  return best
+}
+
+/**
+ * Fit `text` inside a w × h box: one line at full size if it fits, otherwise the line count
+ * (up to `maxLines`) that keeps the font largest. Long names wrap instead of leaving the box.
+ */
+function fitBlock(text: string, size: number, w: number, h: number, bold = false, maxLines = 3): { lines: string[]; size: number } {
+  const words = text.split(/\s+/).filter(Boolean)
+  let best = { lines: [text], size: 0 }
+  for (let n = 1; n <= Math.min(maxLines, Math.max(words.length, 1)); n++) {
+    const lines = splitLines(words, n, size, bold)
+    const widest = Math.max(...lines.map((l) => textWidth(l, size, bold)), 1)
+    const s = Math.min(size, (size * w) / widest, h / (n * COVER_LH))
+    if (s > best.size * 1.04) best = { lines, size: s }
+  }
+  return best
+}
+
+/** Client name on the cover: wrapped / shrunk to stay inside the "Prepared for" card, centred on `cy`. */
+function CoverName({ text, x, cy, size }: { text: string; x: number; cy: number; size: number }) {
+  // The card ends at x ≈ 298 pt; leave the same inner margin as on the left.
+  const w = 292 - x
+  const f = fitBlock(text, size, w, 50, true)
+  return (
+    <Text
+      style={{
+        position: "absolute", top: cy - (f.lines.length * f.size * COVER_LH) / 2, left: x, width: w + 12,
+        fontFamily: "Poppins", fontSize: f.size, color: GREEN, fontWeight: 700, lineHeight: COVER_LH,
+      }}
+      wrap={false}
+    >
+      {f.lines.join("\n")}
+    </Text>
+  )
+}
+
+/** Location / address value on the single cover: one line, or two smaller lines when long. */
+function SmallBlock({ text, x, y, size }: { text: string; x: number; y: number; size: number }) {
+  const f = fitBlock(text, size, 292 - x, 27, false, 2)
+  return (
+    <Text style={{ position: "absolute", top: y, left: x, width: 292 - x + 12, fontFamily: "Poppins", fontSize: f.size, color: INK, lineHeight: COVER_LH }} wrap={false}>
+      {f.lines.join("\n")}
+    </Text>
+  )
+}
+
+/** Width-based shrink for a single line (never below 40%). */
+const fitOne = (text: string, size: number, w: number, bold = false) => {
+  const tw = textWidth(text, size, bold)
+  return tw <= w ? size : Math.max((size * w) / tw, size * 0.4)
+}
+
 function SingleDoc({ c }: { c: PreServiceConfig }) {
   registerFonts()
   const m = computePreService(c)
@@ -80,9 +146,9 @@ function SingleDoc({ c }: { c: PreServiceConfig }) {
             <Image src={c.customerLogo} style={{ width: 160, height: 52, objectFit: "contain" }} />
           </View>
         ) : null}
-        <T x={43} y={371} size={fit(c.name, 22, 24)} color={GREEN} weight={700} w={330}>{c.name}</T>
-        <T x={82} y={440} size={fit(c.name, 16.1, 30)} color={INK} w={300}>{c.name}</T>
-        <T x={82} y={498} size={fit(c.address, 16.1, 30)} color={INK} w={300}>{c.address || c.city}</T>
+        <CoverName text={c.name} x={43} cy={395} size={22} />
+        <SmallBlock text={c.name} x={82} y={441} size={16.1} />
+        <SmallBlock text={c.address || c.city} x={82} y={499} size={16.1} />
         <T x={92} y={630} size={15.5} color={INK} w={140}>{preDate(c.surveyDate)}</T>
         <T x={294} y={630} size={15.5} color={INK} w={140}>{preDate(c.proposalDate)}</T>
         <T x={481} y={630} size={15.5} color={INK} w={100}>{c.locations === 1 ? "1 (Single)" : String(c.locations)}</T>
@@ -95,7 +161,7 @@ function SingleDoc({ c }: { c: PreServiceConfig }) {
         <View style={st.page}>
         <Image src={img("bg2.jpg")} style={st.bg} />
         <Logo x={30} y={18} />
-        <T x={336} y={223} size={fit(c.name, 16.1, 26)} color={INK} w={230}>{c.name}</T>
+        <T x={336} y={223} size={fitOne(c.name, 16.1, 226)} color={INK} w={230}>{c.name}</T>
         <T x={147} y={297} size={25.8} color={ORANGE} weight={500} w={130} align="center">{dash(c.occupancy)}</T>
         <T x={332} y={297} size={25.8} color={ORANGE} weight={500} w={110} align="center">{dash(m.smokers)}</T>
         <T x={501} y={297} size={25.8} color={ORANGE} weight={500} w={80} align="center">{dash(c.zones)}</T>
@@ -122,8 +188,8 @@ function SingleDoc({ c }: { c: PreServiceConfig }) {
         <View style={st.page}>
         <Image src={img("bg4.jpg")} style={st.bg} />
         <Logo x={29} y={20} w={129} />
-        <T x={125} y={216} size={fit(c.name, 17.4, 20)} color={INK} weight={500} w={200}>{c.name}</T>
-        <T x={417} y={216} size={fit(c.city, 17.4, 14)} color={INK} weight={500} w={130}>{c.city}</T>
+        <T x={125} y={216} size={fitOne(c.name, 17.4, 192, true)} color={INK} weight={500} w={200}>{c.name}</T>
+        <T x={417} y={216} size={fitOne(c.city, 17.4, 150, true)} color={INK} weight={500} w={160}>{c.city}</T>
         <T x={224} y={374} size={19.3} color={GREEN} weight={500} w={110} align="center">{m.showBasic && c.basicUnits != null ? `${c.basicUnits} Units` : "—"}</T>
         <T x={234} y={440} size={25.8} color={GREEN} weight={700} w={130} align="center">{m.showBasic && c.basicPrice != null ? `₹${inr(c.basicPrice)}` : "—"}</T>
         <T x={507} y={374} size={19.3} color={GREEN} weight={500} w={110} align="center">{m.showAdvance && c.advanceUnits != null ? `${c.advanceUnits} Units` : "—"}</T>
@@ -132,6 +198,11 @@ function SingleDoc({ c }: { c: PreServiceConfig }) {
         <T x={377} y={710} size={14.9} color={GREEN} weight={700} w={200}>Kraft Reborn Products</T>
         </View>
       </Page>
+
+      {/* Flexible collection options (the commercials artwork has no free space, so its own page) */}
+      {c.showCollection ? (
+        <FlexPage c={c} headline={`One Additional Charge. ${c.locations > 1 ? "All Locations" : "Entire Site"} Covered.`} who={c.name} />
+      ) : null}
 
       {/* 5 — Basic vs Advance comparison */}
       {comparison(c)}
@@ -271,6 +342,144 @@ function ComparisonPage({ c, rec }: { c: PreServiceConfig; rec: { basic: number;
 
 const comparison = (c: PreServiceConfig) => (c.showComparison ? <ComparisonPage c={c} rec={comparisonRecommendation(c)} /> : null)
 
+// ───────────────────────── Flexible collection options ─────────────────────────
+// Monthly collection is part of the service; fortnightly / weekly are paid add-ons priced per month.
+
+const PEACH = "#fdebdc"
+const FLEX_H = 300
+/** Top of the kiosk-ownership / Kraft Reborn box on the commercials artwork. */
+const FLEX_BOTTOM = 668
+
+/** Calendar outline icon; `fill` decides the marks inside (dots, two blocks or a full row). */
+function CalIcon({ k, fill }: { k: number; fill: "dots" | "two" | "row" }) {
+  const w = 38 * k
+  const h = 34 * k
+  const b = 2.4 * k
+  const mark = (left: number, top: number, mw: number, mh: number, color: string, r = 1) => (
+    <View key={`${left}-${top}`} style={{ position: "absolute", left: left * k, top: top * k, width: mw * k, height: mh * k, backgroundColor: color, borderRadius: r * k }} />
+  )
+  const marks =
+    fill === "dots"
+      ? [8, 16, 24].flatMap((x, i) => [mark(x, 13, 3.5, 3.5, i === 2 ? LEAF : DARK, 2), mark(x, 21, 3.5, 3.5, DARK, 2)])
+      : fill === "two"
+        ? [mark(7, 14, 7, 7, ORANGE), mark(20, 14, 7, 7, ORANGE)]
+        : [6, 13, 20, 27].flatMap((x) => [mark(x - 1, 13, 5.5, 4, ORANGE), mark(x - 1, 19, 5.5, 4, ORANGE)])
+  return (
+    <View style={{ width: w, height: h + 4 * k, alignSelf: "center" }}>
+      <View style={{ position: "absolute", top: 4 * k, left: 0, width: w, height: h, borderWidth: b, borderColor: DARK, borderRadius: 5 * k }}>
+        <View style={{ position: "absolute", left: 0, right: 0, top: 6 * k, height: b, backgroundColor: DARK }} />
+        {marks}
+      </View>
+      <View style={{ position: "absolute", top: 0, left: 9 * k, width: b, height: 8 * k, backgroundColor: DARK, borderRadius: k }} />
+      <View style={{ position: "absolute", top: 0, right: 9 * k, width: b, height: 8 * k, backgroundColor: DARK, borderRadius: k }} />
+    </View>
+  )
+}
+
+/** Small "/ Year" calendar glyph. */
+function MiniCal({ k }: { k: number }) {
+  return <View style={{ width: 11 * k, height: 10 * k, borderWidth: 1.3 * k, borderColor: DARK, borderTopWidth: 3 * k, borderRadius: 2 * k, marginRight: 6 * k }} />
+}
+
+/**
+ * The "Flexible Collection Options" block (300 pt tall at k = 1), drawn from `top` between x = 36 and x = 559.
+ * `who` is the second line of the banner (site names, or the property).
+ */
+function FlexOptions({ c, top, k, headline, who }: { c: PreServiceConfig; top: number; k: number; headline: string; who: string }) {
+  const L = 36
+  const CW = W - 2 * L
+  const gap = 9 * k
+  const cardW = (CW - 2 * gap) / 3
+  const P = (size: number, color = INK, weight: 400 | 500 | 700 = 400) => ({ fontFamily: "Poppins", fontSize: size * k, color, fontWeight: weight, textAlign: "center" as const })
+  const opts = [
+    { title: "Monthly", sub: "Standard service", icon: "dots" as const, price: undefined },
+    { title: "Fortnightly", sub: "Once every two weeks", icon: "two" as const, price: c.fortnightlyPrice },
+    { title: "Weekly", sub: "Once every week", icon: "row" as const, price: c.weeklyPrice },
+  ]
+  const whoSize = fitOne(who, 11.5 * k, CW - 120 * k)
+  return (
+    <View style={{ position: "absolute", left: L, top, width: CW, height: FLEX_H * k }}>
+      <Text style={{ ...P(19, DARK, 700), letterSpacing: 0.2 }}>
+        {"FLEXIBLE "}
+        <Text style={{ color: ORANGE }}>COLLECTION OPTIONS</Text>
+      </Text>
+      <View style={{ flexDirection: "row", marginTop: 8 * k, gap }}>
+        {opts.map((o) => (
+          <View key={o.title} style={{ width: cardW, height: 206 * k, backgroundColor: "#ffffff", borderRadius: 12 * k, borderWidth: 0.8, borderColor: "#e2e6df", paddingTop: 11 * k, paddingHorizontal: 11 * k, alignItems: "stretch" }}>
+            <CalIcon k={k} fill={o.icon} />
+            <Text style={{ ...P(21, DARK, 700), marginTop: 5 * k, lineHeight: 1.15 }}>{o.title}</Text>
+            <Text style={{ ...P(10, INK), marginTop: 1 * k }}>{o.sub}</Text>
+            <View style={{ height: 0.9, backgroundColor: DARK, marginTop: 9 * k, marginHorizontal: 4 * k }} />
+            {o.price === undefined ? (
+              <>
+                <View style={{ marginTop: 11 * k, height: 48 * k, borderRadius: 12 * k, backgroundColor: SOFT_GREEN, justifyContent: "center" }}>
+                  <Text style={P(22, DARK, 700)}>Included</Text>
+                </View>
+                <Text style={{ ...P(10, INK), marginTop: 12 * k }}>No additional charges</Text>
+              </>
+            ) : o.price === null ? (
+              <View style={{ marginTop: 11 * k, height: 48 * k, borderRadius: 12 * k, backgroundColor: PEACH, justifyContent: "center" }}>
+                <Text style={P(17, ORANGE, 700)}>On request</Text>
+              </View>
+            ) : (
+              <>
+                <View style={{ marginTop: 10 * k, height: 54 * k, borderRadius: 12 * k, backgroundColor: PEACH, justifyContent: "center" }}>
+                  <Text style={{ ...P(fitOne(`₹${inr(o.price)}`, 24, (cardW / k) - 34, true), ORANGE, 700), lineHeight: 1.25 }}>{`₹${inr(o.price)}`}</Text>
+                  <Text style={{ ...P(9.5, INK, 500), lineHeight: 1.2 }}>+ GST / Month</Text>
+                </View>
+                <View style={{ marginTop: 6 * k, height: 25 * k, borderRadius: 8 * k, backgroundColor: SOFT_GREEN, flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+                  <MiniCal k={k} />
+                  <Text style={{ ...P(fitOne(`₹${inr(o.price * 12)} / Year`, 12, (cardW / k) - 50, true), DARK, 700), textAlign: "left" }}>{`₹${inr(o.price * 12)} / Year`}</Text>
+                </View>
+              </>
+            )}
+          </View>
+        ))}
+      </View>
+      <View style={{ marginTop: 12 * k, height: 50 * k, borderRadius: 14 * k, backgroundColor: "#0f4d2a", flexDirection: "row", alignItems: "center", paddingHorizontal: 18 * k }}>
+        {/* Map pin: a teardrop (square with three round corners) turned so the point faces down. */}
+        <View style={{ width: 17 * k, height: 17 * k, borderTopLeftRadius: 9 * k, borderTopRightRadius: 9 * k, borderBottomLeftRadius: 9 * k, borderBottomRightRadius: 0, borderWidth: 3 * k, borderColor: "#ffffff", transform: "rotate(45deg)", alignItems: "center", justifyContent: "center", marginTop: -4 * k }}>
+          <View style={{ width: 4 * k, height: 4 * k, borderRadius: 2 * k, backgroundColor: "#ffffff" }} />
+        </View>
+        <View style={{ width: 1.2, height: 30 * k, backgroundColor: ORANGE, marginLeft: 18 * k }} />
+        <View style={{ flex: 1, paddingLeft: 12 * k }}>
+          <Text style={{ ...P(fitOne(headline, 14, CW / k - 110, true), "#ffffff", 700), lineHeight: 1.2 }}>{headline}</Text>
+          <Text style={{ fontFamily: "Poppins", fontSize: whoSize, color: "#ffffff", textAlign: "center", marginTop: 1 * k }}>{who}</Text>
+        </View>
+      </View>
+    </View>
+  )
+}
+
+/** Standalone page for the collection options, used when there is no room on the commercials page. */
+function FlexPage({ c, headline, who }: { c: PreServiceConfig; headline: string; who: string }) {
+  return (
+    <Page size={[W, H]} style={{ padding: 0 }}>
+      <View style={st.page}>
+        <Image src={img("header-strip.jpg")} style={{ position: "absolute", top: 0, left: 0, width: W, height: (W * 250) / 1848 }} />
+        <Logo x={30} y={18} />
+        <FlexOptions c={c} top={150} k={1.15} headline={headline} who={who} />
+        <Text style={{ position: "absolute", top: 510, left: 36, width: W - 72, textAlign: "right", fontFamily: "Poppins", fontSize: 8.5, color: MUTED }}>
+          Collection add-ons are charged per month; GST extra as applicable.
+        </Text>
+        <View style={{ position: "absolute", left: 0, bottom: 0, width: W, height: 9, backgroundColor: GREEN }} />
+      </View>
+    </Page>
+  )
+}
+
+/** Banner lines for the multi-location document. */
+function flexBanner(names: string[]): { headline: string; who: string } {
+  const n = names.length
+  const list = names.filter(Boolean)
+  const joined = list.length <= 2 ? list.join(" & ") : `${list.slice(0, -1).join(", ")} & ${list[list.length - 1]}`
+  return {
+    headline: `One Additional Charge. ${n === 2 ? "Both" : `All ${n}`} Locations Covered.`,
+    // Too many names to read on one line → just the count.
+    who: textWidth(joined, 11.5) <= 420 * 1.6 ? joined : `${n} locations`,
+  }
+}
+
 // ───────────────────────── Multi-location ─────────────────────────
 // Table pages replay the sample PDFs for 2–12 locations: each count has its own background (with the
 // banner / notes positioned exactly as in the sample) and its own row height and font sizes.
@@ -380,6 +589,15 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
   const X5 = COLS.p5
   const X7 = COLS.p7
 
+  // Flexible collection options go under the last commercials table when at least ~82% of their height fits.
+  const p7 = paginate(rows, "p7")
+  const last7 = p7[p7.length - 1]
+  const tableEnd = last7.L.y0 + last7.rows.length * last7.L.rowH + (last7.L.total ? last7.L.total[1] - last7.L.total[0] : 0)
+  const flexTop = tableEnd + 14
+  const flexK = Math.min(1, (FLEX_BOTTOM - flexTop) / FLEX_H)
+  const flexInline = c.showCollection && last7.total && flexK >= 0.82 ? { top: flexTop, k: flexK } : null
+  const banner = flexBanner(c.sites.map((x) => x.name.trim()))
+
   const bgPage = (key: string, file: string, body: React.ReactNode) => (
     <Page key={key} size={[W, H]} style={{ padding: 0 }}>
       <View style={st.page}>
@@ -400,8 +618,8 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
               <Image src={c.customerLogo} style={{ width: 160, height: 52, objectFit: "contain" }} />
             </View>
           ) : null}
-          <T x={41} y={376} size={fit(c.name, 22.3, 24)} color={GREEN} weight={700} w={330}>{c.name}</T>
-          <T x={83} y={459} size={fit(c.address || c.city, 15.8, 30)} color={INK} w={300}>{c.address || c.city}</T>
+          <CoverName text={c.name} x={41} cy={396} size={22.3} />
+          <T x={83} y={459} size={fitOne(c.address || c.city, 15.8, 207)} color={INK} w={214}>{c.address || c.city}</T>
           <T x={90} y={634} size={fitW(period, 10.4, 168)} color={INK} w={175}>{period}</T>
           <T x={326} y={632} size={14.1} color={INK} w={130}>{preDate(c.proposalDate)}</T>
           <T x={495} y={632} size={14.1} color={INK} w={80}>{`${n} ${n === 1 ? "Site" : "Sites"}`}</T>
@@ -537,9 +755,16 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
         </>
       ))}
 
-      {/* 7 — Location-wise commercials */}
-      {paginate(rows, "p7").map(({ L, rows: pr, total }, pi) => bgPage(`p7-${pi}`, L.bg, (
+      {/* 7 — Location-wise commercials, with the flexible collection options under the table when they fit */}
+      {p7.map(({ L, rows: pr, total }, pi) => bgPage(`p7-${pi}`, L.bg, (
         <>
+          {total && flexInline ? (
+            <>
+              {/* Replaces the "Fully managed / Included in annual service" artwork below the table. */}
+              <View style={{ position: "absolute", left: 8, top: flexInline.top - 8, width: W - 16, height: FLEX_BOTTOM - flexInline.top + 10, backgroundColor: "#fefefe" }} />
+              <FlexOptions c={c} top={flexInline.top} k={flexInline.k} headline={banner.headline} who={banner.who} />
+            </>
+          ) : null}
           <Grid xs={X7} y0={L.y0} rowH={L.rowH} n={pr.length} hLines shade={{ x0: X7[4], x1: X7[5], color: "#eef6ea" }} />
           {pr.map((r, k) => {
             const y = L.y0 + k * L.rowH
@@ -582,6 +807,8 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
           })()}
         </>
       )))}
+
+      {c.showCollection && !flexInline ? <FlexPage c={c} headline={banner.headline} who={banner.who} /> : null}
 
       {/* Basic vs Advance comparison */}
       {comparison(c)}

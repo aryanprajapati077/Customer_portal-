@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SaveToVaultDialog } from "@/components/admin/save-to-vault-dialog"
 import { Copy, Download, UserCheck, ExternalLink, Eye, FileText, Loader2, Pencil, Plus, Save, Search, Trash2 } from "lucide-react"
 import {
   DEFAULT_PRODUCTS,
@@ -131,6 +132,7 @@ export default function AdminQuotationsPage() {
   const [listBusy, setListBusy] = useState(false)
   const [search, setSearch] = useState("")
   const [saving, setSaving] = useState(false)
+  const [vaultOpen, setVaultOpen] = useState(false)
   const [clients, setClients] = useState<SavedClient[]>([])
   const [shipOpen, setShipOpen] = useState(false)
   const [clientQ, setClientQ] = useState("")
@@ -301,6 +303,8 @@ export default function AdminQuotationsPage() {
       setMsg({ kind: "ok", text: `Saved ${q.piNo}.${d.clientSaved ? " Client details updated by GSTIN." : ""}` })
       loadList()
       if (d.clientSaved) loadClients()
+      // Offer to file the PDF in a client's vault folder (or Onboarding Clients).
+      setVaultOpen(true)
       return true
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Save failed" })
@@ -434,6 +438,14 @@ export default function AdminQuotationsPage() {
 
   return (
     <div className="space-y-6">
+      <SaveToVaultDialog
+        open={vaultOpen}
+        onOpenChange={setVaultOpen}
+        kind="quotation"
+        config={q}
+        clientName={q.clientName}
+        onSaved={(text) => setMsg({ kind: "ok", text })}
+      />
       <div>
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium mb-3">
           <FileText className="w-3.5 h-3.5" />

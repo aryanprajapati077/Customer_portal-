@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Copy, Download, Eye, Loader2, Pencil, Plus, Save, Trash2, Upload } from "lucide-react"
+import { Copy, Download, Eye, Loader2, Pencil, Plus, RotateCcw, Save, Trash2, Upload } from "lucide-react"
+import { SaveToVaultDialog } from "@/components/admin/save-to-vault-dialog"
 import {
   PRE_STATUSES, comparisonRecommendation, computeMulti, computePreService, emptySite, preTotal, defaultPreService, fmtKg, fmtWater, inr,
   type PreKiosk, type PreServiceConfig, type PreStatus,
@@ -33,6 +34,7 @@ export default function PreServiceProposalsPage() {
   const [busy, setBusy] = useState("")
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null)
   const [previewUrl, setPreviewUrl] = useState("")
+  const [vaultOpen, setVaultOpen] = useState(false)
   const prevRef = useRef("")
 
   const set = <K extends keyof PreServiceConfig>(k: K, v: PreServiceConfig[K]) => setQ((p) => ({ ...p, [k]: v }))
@@ -89,7 +91,9 @@ export default function PreServiceProposalsPage() {
       })
       const d = await r.json()
       if (!d.success) throw new Error(d.error || "Save failed")
-      setId(d.id); setMsg({ kind: "ok", text: "Saved" }); loadRows()
+      setId(d.id); setMsg({ kind: "ok", text: `Saved ${q.refNo}` }); loadRows()
+      // Offer to file the PDF in a client's vault folder (or Onboarding Clients).
+      setVaultOpen(true)
     } catch (e) {
       setMsg({ kind: "err", text: e instanceof Error ? e.message : "Failed" })
     } finally { setBusy("") }
@@ -162,6 +166,14 @@ export default function PreServiceProposalsPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-5 max-w-7xl mx-auto">
+      <SaveToVaultDialog
+        open={vaultOpen}
+        onOpenChange={setVaultOpen}
+        kind="preservice"
+        config={q}
+        clientName={q.name}
+        onSaved={(text) => setMsg({ kind: "ok", text })}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Pre-Service Proposal</h1>
@@ -229,7 +241,12 @@ export default function PreServiceProposalsPage() {
                 <Field label={multi ? "Survey period — from" : "Site survey date"}><Input type="date" value={q.surveyDate} onChange={(e) => set("surveyDate", e.target.value)} /></Field>
                 {multi && <Field label="Survey period — to"><Input type="date" value={q.surveyDateTo} onChange={(e) => set("surveyDateTo", e.target.value)} /></Field>}
                 <Field label="Proposal date"><Input type="date" value={q.proposalDate} onChange={(e) => set("proposalDate", e.target.value)} /></Field>
-                <Field label="Proposal ref. no."><Input value={q.refNo} onChange={(e) => set("refNo", e.target.value)} /></Field>
+                <Field label="Proposal ref. no. (auto, editable)">
+                  <div className="flex gap-1.5">
+                    <Input value={q.refNo} onChange={(e) => set("refNo", e.target.value)} placeholder="BIF/PROP/1001" />
+                    <Button type="button" size="icon" variant="outline" title="Use next number" onClick={async () => set("refNo", await freshRef())}><RotateCcw className="w-4 h-4" /></Button>
+                  </div>
+                </Field>
                 {!multi && <Field label="No. of locations"><Input type="number" min={1} value={q.locations} onChange={(e) => set("locations", Math.max(1, Number(e.target.value) || 1))} /></Field>}
                 <Field label="Customer logo (optional — white background is removed automatically)" className="sm:col-span-2">
                   <div className="flex items-center gap-3">
@@ -327,6 +344,30 @@ export default function PreServiceProposalsPage() {
             </Card>
               </>
             )}
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Flexible collection options</CardTitle>
+                <CardDescription>
+                  Monthly collection is included. Fortnightly and weekly are add-ons priced per month (ex-GST); the yearly amount is month × 12.
+                  {multi ? " Shown under the location-wise commercials table (or on its own page when the table is long)." : " Shown on its own page after the commercials."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2 max-w-md">
+                  <Field label={`Fortnightly ₹ / month${q.fortnightlyPrice != null ? ` (₹${inr(q.fortnightlyPrice * 12)} / yr)` : ""}`}>
+                    <Input {...numIn("fortnightlyPrice")} placeholder="On request" disabled={!q.showCollection} />
+                  </Field>
+                  <Field label={`Weekly ₹ / month${q.weeklyPrice != null ? ` (₹${inr(q.weeklyPrice * 12)} / yr)` : ""}`}>
+                    <Input {...numIn("weeklyPrice")} placeholder="On request" disabled={!q.showCollection} />
+                  </Field>
+                </div>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <Checkbox checked={q.showCollection} onCheckedChange={(v) => set("showCollection", v === true)} />
+                  Include flexible collection options
+                </label>
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader>

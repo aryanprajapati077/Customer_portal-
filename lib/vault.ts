@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from "crypto"
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { sql } from "@/lib/db"
+import { ONBOARDING_ID, ONBOARDING_LABEL } from "@/lib/vault-onboarding"
 
 /**
  * Customer document vault. Files live in the vault's own private Cloudflare R2 bucket
@@ -44,6 +45,8 @@ function isVaultKey(key: string) {
   // Block path traversal (a ".." segment), not filenames that merely contain dots like "PM...jpeg".
   return key.startsWith("vault/") && !key.split("/").some((seg) => seg === ".." || seg === "." || seg === "")
 }
+
+export { ONBOARDING_ID, ONBOARDING_LABEL }
 
 /** Folders every financial year starts with, always listed first and in this order. */
 export const VAULT_DEFAULT_FOLDERS = [
@@ -170,6 +173,7 @@ function cleanFileName(raw: string) {
 }
 
 export async function customerExists(customerId: string) {
+  if (customerId === ONBOARDING_ID) return true
   const rows = await sql`SELECT id FROM "Customer" WHERE id = ${customerId} LIMIT 1`
   return rows.length > 0
 }
@@ -215,14 +219,16 @@ export async function listVault(customerId: string) {
       return { fy, current: y === current, count: files.filter((f) => f.fy === fy).length }
     })
 
+  const onboarding = customerId === ONBOARDING_ID
   const folders = years.flatMap(({ fy }) => {
-    const names = new Set<string>(VAULT_DEFAULT_FOLDERS)
+    // Onboarding folders are client names, so it has no default Sales / Legal / … folders.
+    const names = new Set<string>(onboarding ? [] : VAULT_DEFAULT_FOLDERS)
     for (const f of custom) if (f.fy === fy) names.add(f.name)
     for (const f of files) if (f.fy === fy) names.add(f.folder)
     return [...names].map((name) => ({
       fy,
       name,
-      isDefault: (VAULT_DEFAULT_FOLDERS as readonly string[]).includes(name),
+      isDefault: !onboarding && (VAULT_DEFAULT_FOLDERS as readonly string[]).includes(name),
       count: files.filter((f) => f.fy === fy && f.folder === name).length,
     }))
   })
@@ -254,6 +260,16 @@ export async function listVaultCustomers(q: string) {
       LIMIT 5000`,
     [like],
   )
+}
+
+/** File count and last upload of the onboarding vault, for its card on the vault home. */
+export async function onboardingSummary() {
+  await ensureVaultTables()
+  const rows = await sql.query<{ fileCount: number; lastUpload: string | null }>(
+    `SELECT COUNT(*)::int AS "fileCount", MAX("createdAt") AS "lastUpload" FROM "VaultFile" WHERE "customerId" = $1`,
+    [ONBOARDING_ID],
+  )
+  return rows[0] ?? { fileCount: 0, lastUpload: null }
 }
 
 export async function createVaultFolder(customerId: string, fy: string, name: string) {

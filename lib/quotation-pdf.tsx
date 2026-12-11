@@ -4,6 +4,7 @@ import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/
 import {
   QUOTATION_PRODUCTS,
   computeQuotation,
+  coverName,
   partyAddress,
   formatDate,
   formatInrNumber,
@@ -11,6 +12,15 @@ import {
   type Computed,
   type QuotationConfig,
 } from "@/lib/quotation"
+import {
+  boldRuns,
+  defaultContent,
+  fillTokens,
+  type Block,
+  type QuotationContent,
+  type TextPage,
+  type Tokens,
+} from "@/lib/quotation-content"
 
 // Layout follows the redesigned Buffindia proposal (A4, points).
 const NAVY = "#22284c"
@@ -123,10 +133,6 @@ function Title({ title, sub }: { title: string; sub: string }) {
   )
 }
 
-function Section({ title, first = false }: { title: string; first?: boolean }) {
-  return <Text style={{ ...s.secT, marginTop: first ? 0 : 14 }}>{title}</Text>
-}
-
 function Num({ n, children }: { n: string; children: React.ReactNode }) {
   return (
     <View style={s.li} wrap={false}>
@@ -136,56 +142,114 @@ function Num({ n, children }: { n: string; children: React.ReactNode }) {
   )
 }
 
+// ── Editable text: **bold**, placeholders and generic blocks ─────────────
+
+type Ctx = { t: Tokens }
+
+/** Text with {placeholders} filled and **bold** runs. */
+function Rich({ text, ctx }: { text: string; ctx: Ctx }) {
+  const runs = boldRuns(fillTokens(text, ctx.t))
+  return (
+    <>
+      {runs.map((r, i) => (r.bold ? <Text key={i} style={{ fontWeight: 700 }}>{r.text}</Text> : r.text))}
+    </>
+  )
+}
+
+function Blocks({ blocks, ctx, cover = false }: { blocks: Block[]; ctx: Ctx; cover?: boolean }) {
+  return (
+    <>
+      {blocks.map((b, bi) => {
+        const next = blocks[bi + 1]
+        switch (b.kind) {
+          case "heading":
+            if (!b.text.trim()) return null
+            return cover ? (
+              <Text key={bi} style={s.eyebrow} minPresenceAhead={40}>{fillTokens(b.text, ctx.t)}</Text>
+            ) : (
+              <Text key={bi} style={{ ...s.secT, marginTop: bi === 0 ? 0 : 14 }} minPresenceAhead={next?.kind === "steps" ? 120 : 40}>
+                {fillTokens(b.text, ctx.t)}
+              </Text>
+            )
+          case "paragraph":
+            if (!b.text.trim()) return null
+            return (
+              <Text key={bi} style={cover ? s.p : { ...s.para, marginBottom: 4 }}>
+                <Rich text={b.text} ctx={ctx} />
+              </Text>
+            )
+          case "list":
+            return (
+              <View key={bi}>
+                {b.items.map((it, i) => (
+                  <View key={i}>
+                    <Num n={`${i + 1}.`}><Rich text={it.text} ctx={ctx} /></Num>
+                    {it.sub.map((sub, j) => (
+                      <View key={j} style={s.subLi} wrap={false}>
+                        <Text style={s.subNo}>{String.fromCharCode(97 + (j % 26))}.</Text>
+                        <Text style={s.liTx}><Rich text={sub} ctx={ctx} /></Text>
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            )
+          case "highlights":
+            return (
+              <View key={bi} style={{ marginBottom: 14 }}>
+                {b.items.map((t, i) => (
+                  <View key={i} style={{ ...s.hl, height: undefined, minHeight: 25, paddingVertical: 4 }} wrap={false}>
+                    <Text style={s.hlNo}>{String(i + 1).padStart(2, "0")}</Text>
+                    <Text style={{ ...s.hlTx, flex: 1 }}><Rich text={t} ctx={ctx} /></Text>
+                  </View>
+                ))}
+              </View>
+            )
+          case "steps":
+            return (
+              <View key={bi} wrap={false} style={{ flexDirection: "row", gap: 8.5 }}>
+                {b.items.map((st, i) => (
+                  <View key={i} style={{ flex: 1, backgroundColor: TINT, borderTopWidth: 2.2, borderTopColor: ORANGE, padding: 9, paddingTop: 7, minHeight: 111 }}>
+                    <Text style={T(20, ORANGE, 700)}>{String(i + 1).padStart(2, "0")}</Text>
+                    <Text style={{ ...T(10.2, NAVY, 700), marginBottom: 3 }}>{fillTokens(st.title, ctx.t)}</Text>
+                    <Text style={{ ...T(8.6, MUTED), lineHeight: 1.45 }}><Rich text={st.text} ctx={ctx} /></Text>
+                  </View>
+                ))}
+              </View>
+            )
+        }
+      })}
+    </>
+  )
+}
+
+const lines = (v: string) => v.split(/\r?\n/).filter((l) => l.trim())
+
 // ── 1. Cover letter ──────────────────────────────────────────────────────
 
-function Cover({ c }: { c: QuotationConfig }) {
-  const hl = [
-    "Educative Disposal Units to encourage responsible disposal",
-    "On-site Engagement to drive behavioural change",
-    "Door-to-Door Collection for hassle-free maintenance",
-    "Monthly Environmental Impact Reporting",
-    "Certification as a “Cigarette Waste-Free Premises”",
-    "Cost-effective and value-driven sustainability model",
-  ]
+function Cover({ c, ct, ctx }: { c: QuotationConfig; ct: QuotationContent; ctx: Ctx }) {
+  const cv = ct.cover
   return (
     <Page size="A4" style={{ ...s.page, paddingTop: 92 }}>
       <Frame>
         <Text style={{ ...s.p, marginBottom: 16 }}>Date: {formatDate(c.date)}</Text>
         <Text style={{ ...s.p, marginBottom: 0 }}>To</Text>
-        <Text style={s.pb}>{c.clientName}</Text>
+        <Text style={s.pb}>{coverName(c)}</Text>
         {c.city ? <Text style={s.pb}>{c.city}</Text> : null}
-        <Text style={{ ...T(10, NAVY, 700), marginTop: 16, marginBottom: 16 }}>
-          Subject: Proforma for Cigarette Waste Management Solution
-        </Text>
-        <Text style={s.p}>Dear Sustainability Partner,</Text>
-        <Text style={s.p}>
-          Thank you for your interest in Buffindia’s Cigarette Waste Management Solution — an initiative focused on making
-          urban spaces cleaner and healthier.
-        </Text>
-        <Text style={s.p}>
-          We are pleased to share our customized proposal for the installation and servicing of our educative cigarette
-          disposal kiosk.
-        </Text>
-        <Text style={s.eyebrow}>KEY SOLUTION HIGHLIGHTS</Text>
-        <View style={{ marginBottom: 14 }}>
-          {hl.map((t, i) => (
-            <View key={t} style={s.hl}>
-              <Text style={s.hlNo}>{String(i + 1).padStart(2, "0")}</Text>
-              <Text style={s.hlTx}>{t}</Text>
-            </View>
+        {cv.subject.trim() ? (
+          <Text style={{ ...T(10, NAVY, 700), marginTop: 16, marginBottom: 16 }}>{fillTokens(cv.subject, ctx.t)}</Text>
+        ) : (
+          <View style={{ height: 16 }} />
+        )}
+        <Blocks blocks={cv.blocks} ctx={ctx} cover />
+        <View wrap={false}>
+          {cv.signoff.trim() ? <Text style={{ ...s.p, marginTop: 10, marginBottom: 4 }}>{fillTokens(cv.signoff, ctx.t)}</Text> : null}
+          {cv.showSignature && <Image src={asset("signature.png")} style={{ width: 56, height: 55, marginBottom: 4 }} />}
+          {cv.signerName.trim() ? <Text style={s.pb}>{fillTokens(cv.signerName, ctx.t)}</Text> : null}
+          {lines(cv.signerLines).map((l, i) => (
+            <Text key={i} style={{ ...s.p, marginBottom: 0 }}>{fillTokens(l, ctx.t)}</Text>
           ))}
         </View>
-        <Text style={s.p}>
-          This proposal has been tailored to your site’s requirements. We would be happy to connect and take this forward.
-        </Text>
-        <Text style={s.p}>We look forward to building a long-term sustainable partnership.</Text>
-        <Text style={{ ...s.p, marginTop: 10, marginBottom: 4 }}>Warm regards,</Text>
-        <Image src={asset("signature.png")} style={{ width: 56, height: 55, marginBottom: 4 }} />
-        <Text style={s.pb}>Ketan Prajapati</Text>
-        <Text style={{ ...s.p, marginBottom: 0 }}>Founding Director</Text>
-        <Text style={{ ...s.p, marginBottom: 0 }}>Buffindia Receptacles Pvt Ltd</Text>
-        <Text style={{ ...s.p, marginBottom: 0 }}>www.buffindia.com</Text>
-        <Text style={{ ...s.p, marginBottom: 0 }}>ketan@buffindia.com</Text>
       </Frame>
     </Page>
   )
@@ -193,11 +257,12 @@ function Cover({ c }: { c: QuotationConfig }) {
 
 // ── 2. Proposed commercials ──────────────────────────────────────────────
 
-function Commercials({ c, k }: { c: QuotationConfig; k: Computed }) {
-  const sub =
+function Commercials({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: QuotationContent; ctx: Ctx }) {
+  const auto =
     k.singleType && k.singleType !== "Combo"
       ? `Annual AMC with Disposal Units on Rent (For ${k.singleType} Kiosk)`
       : "Annual AMC with Disposal Units on Rent"
+  const sub = ct.commercials.subtitle.trim() ? fillTokens(ct.commercials.subtitle, ctx.t) : auto
   const showAdv = k.advanceUnits > 0
   const showBasic = k.basicUnits > 0 || !showAdv
   const both = showAdv && showBasic
@@ -222,7 +287,7 @@ function Commercials({ c, k }: { c: QuotationConfig; k: Computed }) {
   return (
     <Page size="A4" style={s.page}>
       <Frame>
-        <Title title="Proposed Commercials" sub={sub} />
+        <Title title={fillTokens(ct.commercials.title, ctx.t)} sub={sub} />
         <View style={{ flexDirection: "row", gap: both ? 17 : 29 }}>
           <View style={{ width: panelW, alignSelf: "flex-start", backgroundColor: TINT, padding: 7, paddingTop: 10, paddingBottom: 9, flexDirection: "row", justifyContent: "center", gap: 14 }}>
             {showBasic && (
@@ -269,7 +334,7 @@ function Commercials({ c, k }: { c: QuotationConfig; k: Computed }) {
           })}
         </View>
         <View style={s.special} wrap={false}>
-          <Text style={{ ...T(8, ORANGE, 700), width: 136 }}>SPECIAL CONDITIONS</Text>
+          <Text style={{ ...T(8, ORANGE, 700), width: 136 }}>{ct.commercials.specialLabel}</Text>
           <Text style={{ ...T(10, INK), flex: 1 }}>{c.specialConditions || "—"}</Text>
         </View>
       </Frame>
@@ -342,7 +407,8 @@ function Party({ p }: { p: QuotationConfig["bill"] }) {
   )
 }
 
-function Invoice({ c, k }: { c: QuotationConfig; k: Computed }) {
+function Invoice({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: QuotationContent; ctx: Ctx }) {
+  const iv = ct.invoice
   const cgst = k.taxType === "CGST_SGST"
   const cols = invoiceCols(cgst)
   // Several lines: smaller kiosk photos so the whole invoice fits on one page.
@@ -414,14 +480,14 @@ function Invoice({ c, k }: { c: QuotationConfig; k: Computed }) {
       <Frame>
         <View wrap={false}>
           <View style={{ backgroundColor: NAVY, height: 32, alignItems: "center", justifyContent: "center" }}>
-            <Text style={T(12, "#ffffff", 700)}>PROFORMA INVOICE</Text>
+            <Text style={T(12, "#ffffff", 700)}>{iv.title}</Text>
           </View>
           <View style={{ ...box, borderTopWidth: 0, flexDirection: "row" }}>
             <View style={{ flex: 1, paddingHorizontal: 6, paddingVertical: 6 }}>
-              <Text style={{ ...T(9, NAVY, 700), marginBottom: 2 }}>Buffindia Receptacles Private Limited</Text>
-              <Text style={s.cellM}>GSTIN : 24AAICB0616J1ZY</Text>
-              <Text style={s.cellM}>CIN : U36999GJ2018PTC104688</Text>
-              <Text style={s.cellM}>accounts@buffindia.com  ·  9512120366</Text>
+              <Text style={{ ...T(9, NAVY, 700), marginBottom: 2 }}>{iv.seller}</Text>
+              {lines(iv.sellerLines).map((l, i) => (
+                <Text key={i} style={s.cellM}>{l}</Text>
+              ))}
             </View>
             <View style={{ width: 196, borderLeftWidth: 0.5, borderLeftColor: GRID }}>
               {meta.map(([l, v, b], i) => (
@@ -521,11 +587,11 @@ function Invoice({ c, k }: { c: QuotationConfig; k: Computed }) {
           <View style={box}>
             {[
               { bg: TINT, st: T(7.8, NAVY, 700), vals: ["Bank Name", "Branch", "Account No.", "IFSC"] },
-              { bg: "#ffffff", st: s.cell, vals: ["HDFC Bank Ltd", "Odhav Kathwada Branch", "50200035165761", "HDFC0004289"] },
+              { bg: "#ffffff", st: s.cell, vals: [iv.bankName, iv.bankBranch, iv.bankAccount, iv.bankIfsc] },
             ].map((r, ri) => (
               <View key={ri} style={{ flexDirection: "row", backgroundColor: r.bg, height: 21, borderTopWidth: ri ? 0.5 : 0, borderTopColor: GRID }}>
                 {r.vals.map((v, i) => (
-                  <View key={v} style={{ width: bankW[i], justifyContent: "center", paddingLeft: 6, borderRightWidth: i < 3 ? 0.5 : 0, borderRightColor: GRID }}>
+                  <View key={i} style={{ width: bankW[i], justifyContent: "center", paddingLeft: 6, borderRightWidth: i < 3 ? 0.5 : 0, borderRightColor: GRID }}>
                     <Text style={r.st}>{v}</Text>
                   </View>
                 ))}
@@ -536,7 +602,7 @@ function Invoice({ c, k }: { c: QuotationConfig; k: Computed }) {
 
           <View wrap={false} style={{ ...box, marginTop: 7, flexDirection: "row", minHeight: 24 }}>
             <View style={{ width: 184, backgroundColor: TINT, justifyContent: "center", paddingLeft: 6, ...vLine }}>
-              <Text style={T(7.8, NAVY, 700)}>Special Conditions (if applicable)</Text>
+              <Text style={T(7.8, NAVY, 700)}>{iv.specialLabel}</Text>
             </View>
             <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 6, paddingVertical: 4 }}>
               <Text style={s.cell}>{c.specialConditions || "—"}</Text>
@@ -545,27 +611,19 @@ function Invoice({ c, k }: { c: QuotationConfig; k: Computed }) {
 
           <View wrap={false} style={{ ...box, marginTop: 7, flexDirection: "row" }}>
             <View style={{ flex: 1, padding: 6, ...vLine }}>
-              <Text style={{ ...s.cellB, marginBottom: 4 }}>Terms & Conditions :</Text>
-              {[
-                "Proforma is valid for 15 days",
-                "Payment: 100% Advance",
-                "Confidentiality: Client info is secure, disclosed only by law.",
-                "Liability: Limited to fees paid; no indirect damages.",
-                "Non-Payment: May lead to service suspension and record hold.",
-                "Disputes: Raise within 15 Days subject to Ahmedabad jurisdiction.",
-                "We are an MSME registered company. Payments are due within 45 days from the invoice date.",
-              ].map((t) => (
-                <Text key={t} style={T(7.6, MUTED)}>•  {t}</Text>
+              <Text style={{ ...s.cellB, marginBottom: 4 }}>{iv.termsTitle}</Text>
+              {iv.terms.filter((t) => t.trim()).map((t, i) => (
+                <Text key={i} style={T(7.6, MUTED)}>•  <Rich text={t} ctx={ctx} /></Text>
               ))}
-              <Text style={{ ...T(7.6, MUTED), marginTop: 4 }}>This is a computer-generated proforma invoice. E. & O. E.</Text>
+              {iv.termsNote.trim() ? <Text style={{ ...T(7.6, MUTED), marginTop: 4 }}>{fillTokens(iv.termsNote, ctx.t)}</Text> : null}
             </View>
             <View style={{ width: 184, padding: 6, alignItems: "center" }}>
-              <Text style={{ ...T(7.6, INK), textAlign: "center" }}>For, Buffindia Receptacles Private Limited</Text>
+              <Text style={{ ...T(7.6, INK), textAlign: "center" }}>{iv.signFor}</Text>
               <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 5 }}>
                 <Image src={asset("signature.png")} style={{ width: 51, height: 50 }} />
                 <Image src={asset("stamp.png")} style={{ width: 50, height: 47, marginLeft: 14 }} />
               </View>
-              <Text style={T(7.6, INK, 700)}>Authorised Signatory</Text>
+              <Text style={T(7.6, INK, 700)}>{iv.signatory}</Text>
             </View>
           </View>
         </View>
@@ -574,81 +632,22 @@ function Invoice({ c, k }: { c: QuotationConfig; k: Computed }) {
   )
 }
 
-// ── 5. Scope & responsibilities ──────────────────────────────────────────
+// ── 5. Scope, 6. Client responsibilities, extra pages ────────────────────
 
-const SCOPE = [
-  "Installation of cigarette waste disposal units on rental basis",
-  "Maintenance of cigarette waste disposal units",
-  "Door collection of cigarette waste as per agreed schedule",
-  "Service impact reporting",
-  "Cigarette waste management certification",
-  "Providing recycled products equivalent to the commercial value (taxable amount) as per mutual agreement",
-]
-const PROVIDER = [
-  "The Service Provider shall provide cigarette waste management services as part of the agreed service plan.",
-  "The Service Provider shall collect cigarette waste as per the agreed service schedule.",
-  "The Service Provider shall provide periodic service impact reports covering collection, processing, recycling, and environmental impact.",
-  "The Service Provider shall provide certification for maintaining a cigarette waste-free premise.",
-  "The Service Provider shall provide recycled products equivalent to the taxable commercial value, based on mutual agreement with the Client.",
-  "In case any kiosk or disposal unit is found missing from the Client’s premises, a charge of ₹10,000 for Advance Kiosk and ₹5,000 for Basic Kiosk will be applicable.",
-]
-const STEPS: [string, string][] = [
-  ["Install", "Disposal units installed at your premises on a rental basis"],
-  ["Collect", "Cigarette waste collected from your door as per the agreed schedule"],
-  ["Recycle", "Waste processed and recycled into eco-friendly products"],
-  ["Report", "Service impact reports and cigarette waste management certification"],
-]
-
-function Scope() {
+function TextPageView({ pg, ctx, children }: { pg: TextPage; ctx: Ctx; children?: React.ReactNode }) {
   return (
     <Page size="A4" style={s.page}>
       <Frame>
-        <Title title="Scope & Responsibilities" sub="Scope of services and Service Provider responsibilities" />
-        <Section title="SCOPE OF SERVICES" first />
-        {SCOPE.map((t, i) => (
-          <Num key={t} n={`${i + 1}.`}>{t}</Num>
-        ))}
-        <Section title="SERVICE PROVIDER RESPONSIBILITIES" />
-        {PROVIDER.map((t, i) => (
-          <Num key={t} n={`${i + 1}.`}>{t}</Num>
-        ))}
-        <View wrap={false}>
-          <Section title="HOW IT WORKS" />
-          <View style={{ flexDirection: "row", gap: 8.5 }}>
-            {STEPS.map(([title, desc], i) => (
-              <View key={title} style={{ flex: 1, backgroundColor: TINT, borderTopWidth: 2.2, borderTopColor: ORANGE, padding: 9, paddingTop: 7, minHeight: 111 }}>
-                <Text style={T(20, ORANGE, 700)}>{String(i + 1).padStart(2, "0")}</Text>
-                <Text style={{ ...T(10.2, NAVY, 700), marginBottom: 3 }}>{title}</Text>
-                <Text style={{ ...T(8.6, MUTED), lineHeight: 1.45 }}>{desc}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        <Title title={fillTokens(pg.title, ctx.t)} sub={fillTokens(pg.subtitle, ctx.t)} />
+        <Blocks blocks={pg.blocks} ctx={ctx} />
+        {children}
       </Frame>
     </Page>
   )
 }
 
-// ── 6. Client responsibilities & acknowledgement ─────────────────────────
-
-const CLIENT_A = [
-  "The Client’s housekeeping team shall collect and store cigarette waste from disposal units into the provided storage container on a daily basis.",
-  "The Client shall allocate designated smoking areas within the premises for certification purposes.",
-]
-const CLIENT_APPROVALS = [
-  "Entry and exit of the Service Provider",
-  "Interaction with employees, facility management teams, and visitors for awareness activities",
-  "Space for conducting awareness and engagement activities",
-  "Display and broadcasting of awareness-related materials",
-  "Use of the Client’s logo, name, and branding for promotional and reporting purposes",
-  "Public communication of cigarette waste management progress via digital and media channels",
-]
-const CLIENT_B = [
-  "The Client shall provide storage space and electricity access if required during the service duration.",
-  "The Client shall make 100% payment within the agreed timeline from the date of installation of services.",
-]
-
-function ClientPage({ c }: { c: QuotationConfig }) {
+function ClientPage({ c, ct, ctx }: { c: QuotationConfig; ct: QuotationContent; ctx: Ctx }) {
+  const cl = ct.client
   const line = (label: string) => (
     <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 5 }}>
       <Text style={{ ...T(8.4, INK), width: 68 }}>{label}</Text>
@@ -656,42 +655,21 @@ function ClientPage({ c }: { c: QuotationConfig }) {
     </View>
   )
   return (
-    <Page size="A4" style={s.page}>
-      <Frame>
-        <Title title="Client Responsibilities & Acknowledgement" sub="Client obligations, liability, ownership and authorised signatures" />
-        <Section title="CLIENT RESPONSIBILITIES" first />
-        {CLIENT_A.map((t, i) => (
-          <Num key={t} n={`${i + 1}.`}>{t}</Num>
-        ))}
-        <Num n="3.">The Client shall provide necessary approvals for:</Num>
-        {CLIENT_APPROVALS.map((t, i) => (
-          <View key={t} style={s.subLi} wrap={false}>
-            <Text style={s.subNo}>{String.fromCharCode(97 + i)}.</Text>
-            <Text style={s.liTx}>{t}</Text>
-          </View>
-        ))}
-        {CLIENT_B.map((t, i) => (
-          <Num key={t} n={`${i + 4}.`}>{t}</Num>
-        ))}
-        <Section title="RESPONSIBILITY" />
-        <Text style={s.para}>The Client shall be responsible for any fire-related hazards arising from improper use of the disposal units.</Text>
-        <Section title="OWNERSHIP" />
-        <Text style={s.para}>
-          This is a rental-based service, and all installed units and related infrastructure shall remain the property of the Service Provider.
-        </Text>
+    <TextPageView pg={cl} ctx={ctx}>
+      {cl.showSignatures && (
         <View wrap={false} style={{ flexDirection: "row", gap: 11, marginTop: 22 }}>
           <View style={s.sigBox}>
-            <Text style={{ ...T(8.8, NAVY, 700), marginBottom: 6 }}>For Buffindia Receptacles Private Limited</Text>
+            <Text style={{ ...T(8.8, NAVY, 700), marginBottom: 6 }}>{fillTokens(cl.providerFor, ctx.t)}</Text>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               <Image src={asset("signature.png")} style={{ width: 48, height: 47 }} />
               <Image src={asset("stamp.png")} style={{ width: 48, height: 45, marginLeft: 14 }} />
             </View>
-            <Text style={{ ...T(8.4, INK, 700), marginTop: 5 }}>Ketan Prajapati</Text>
-            <Text style={T(8.4, INK)}>Founding Director</Text>
+            <Text style={{ ...T(8.4, INK, 700), marginTop: 5 }}>{fillTokens(cl.providerName, ctx.t)}</Text>
+            <Text style={T(8.4, INK)}>{fillTokens(cl.providerTitle, ctx.t)}</Text>
             <Text style={T(8.4, INK)}>Date: {formatDate(c.date)}</Text>
           </View>
           <View style={s.sigBox}>
-            <Text style={{ ...T(8.8, NAVY, 700), width: 185 }}>For {c.clientName}</Text>
+            <Text style={{ ...T(8.8, NAVY, 700), width: 185 }}>{fillTokens(cl.clientFor, ctx.t)}</Text>
             <View style={{ width: 185, borderBottomWidth: 0.6, borderBottomColor: INK, marginTop: 10 }} />
             <Text style={{ ...T(8.4, INK), marginTop: 2 }}>Authorized Signatory</Text>
             <View style={{ width: 185 }}>
@@ -701,23 +679,39 @@ function ClientPage({ c }: { c: QuotationConfig }) {
             </View>
           </View>
         </View>
-      </Frame>
-    </Page>
+      )}
+    </TextPageView>
   )
+}
+
+export function quotationTokens(c: QuotationConfig): Tokens {
+  return {
+    client: c.clientName,
+    brand: c.brandName || c.clientName,
+    trade: c.tradeName,
+    city: c.city,
+    date: formatDate(c.date),
+    piNo: c.piNo,
+  }
 }
 
 export function QuotationDocument({ config }: { config: QuotationConfig }) {
   registerFonts()
   const k = computeQuotation(config)
   if (!config.ship.name && !config.ship.address) config = { ...config, ship: config.bill }
+  const ct = config.content ?? defaultContent()
+  const ctx: Ctx = { t: quotationTokens(config) }
   return (
     <Document title={`Buffindia Proposal - ${config.clientName}`} author="Buffindia Receptacles Private Limited">
-      <Cover c={config} />
-      <Commercials c={config} k={k} />
-      {config.complimentaryProducts.length > 0 && <Complimentary c={config} />}
-      <Invoice c={config} k={k} />
-      <Scope />
-      <ClientPage c={config} />
+      <Cover c={config} ct={ct} ctx={ctx} />
+      <Commercials c={config} k={k} ct={ct} ctx={ctx} />
+      {config.complimentaryProducts.length > 0 && !ct.hidden.complimentary && <Complimentary c={config} />}
+      <Invoice c={config} k={k} ct={ct} ctx={ctx} />
+      {!ct.hidden.scope && <TextPageView pg={ct.scope} ctx={ctx} />}
+      {!ct.hidden.client && <ClientPage c={config} ct={ct} ctx={ctx} />}
+      {ct.extraPages.map((pg, i) => (
+        <TextPageView key={i} pg={pg} ctx={ctx} />
+      ))}
     </Document>
   )
 }

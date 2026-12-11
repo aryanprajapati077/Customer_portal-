@@ -1,5 +1,7 @@
 /** Quotation / proforma: shared types, GSTIN helpers and money maths (client + server safe). */
 
+import { coerceContent, type QuotationContent } from "@/lib/quotation-content"
+
 export type KioskType = "Basic" | "Advance" | "Combo"
 export type LineType = KioskType | "Custom"
 
@@ -53,6 +55,19 @@ export type QuotationConfig = {
   sez: boolean
   /** Product slugs from QUOTATION_PRODUCTS to show; empty = hide the page */
   complimentaryProducts: string[]
+  /** Edited wording of the document; null = standard wording */
+  content: QuotationContent | null
+  /** Template the wording was loaded from (for display only) */
+  templateId: string
+}
+
+/** Name in the cover letter "To" block: "Brand Name (Trade Name)", or just the brand name. */
+export function coverName(c: Pick<QuotationConfig, "brandName" | "tradeName" | "clientName">): string {
+  const brand = c.brandName.trim()
+  const trade = c.tradeName.trim()
+  if (!brand) return trade || c.clientName.trim()
+  if (!trade || trade.toLowerCase() === brand.toLowerCase()) return brand
+  return `${brand} (${trade})`
 }
 
 export const GST_RATE = 0.18
@@ -397,6 +412,8 @@ export function defaultQuotation(): QuotationConfig {
     ship: emptyParty(),
     sez: false,
     complimentaryProducts: [...DEFAULT_PRODUCTS],
+    content: null,
+    templateId: "",
   }
 }
 
@@ -474,6 +491,8 @@ export function coerceQuotation(raw: unknown): QuotationConfig {
     sez: b.sez === true,
     complimentaryProducts: (Array.isArray(b.complimentaryProducts) ? b.complimentaryProducts : [])
       .filter((s): s is string => typeof s === "string" && slugs.has(s)),
+    content: coerceContent(b.content),
+    templateId: str(b.templateId).slice(0, 60),
   }
 }
 

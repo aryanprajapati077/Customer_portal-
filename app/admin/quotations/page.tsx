@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SaveToVaultDialog } from "@/components/admin/save-to-vault-dialog"
-import { Copy, Download, UserCheck, ExternalLink, Eye, FileText, Loader2, Pencil, Plus, Save, Search, Trash2 } from "lucide-react"
+import { QuotationEditor, type QuotationTemplate } from "@/components/admin/quotation-editor"
+import { Copy, Download, UserCheck, ExternalLink, Eye, FilePenLine, FileText, Loader2, Pencil, Plus, Save, Search, Trash2 } from "lucide-react"
 import {
   DEFAULT_PRODUCTS,
   GST_STATE_CODES,
@@ -23,6 +24,7 @@ import {
   formatDate,
   type QuotationStatus,
   computeQuotation,
+  coverName,
   defaultQuotation,
   formatInrNumber,
   normalizeGstin,
@@ -138,6 +140,8 @@ export default function AdminQuotationsPage() {
   const [clientQ, setClientQ] = useState("")
   const [clientOpen, setClientOpen] = useState(false)
   const [savingClient, setSavingClient] = useState(false)
+  const [templates, setTemplates] = useState<QuotationTemplate[]>([])
+  const [editorOpen, setEditorOpen] = useState(false)
 
   const k = useMemo(() => computeQuotation(q), [q])
   const errors = useMemo(() => quotationErrors(q), [q])
@@ -253,14 +257,50 @@ export default function AdminQuotationsPage() {
     return list.slice(0, 80)
   }, [clients, clientQ])
 
+  const loadTemplates = async (): Promise<QuotationTemplate[]> => {
+    try {
+      const d = await (await fetch("/api/admin/quotations/templates")).json()
+      if (d.success) {
+        setTemplates(d.templates)
+        return d.templates
+      }
+    } catch { /* ignore */ }
+    return []
+  }
+  /** Wording a brand-new quotation starts with: the default template, else the standard wording. */
+  const startWording = (list: QuotationTemplate[]) => {
+    const t = list.find((x) => x.isDefault)
+    return t ? { content: JSON.parse(JSON.stringify(t.content)), templateId: t.id } : { content: null, templateId: "" }
+  }
+  const pickTemplate = (id: string) => {
+    if (id === "__standard") return setQ((p) => ({ ...p, content: null, templateId: "" }))
+    const t = templates.find((x) => x.id === id)
+    if (!t) return
+    if (q.content && q.templateId !== id && !confirm(`Replace this quotation's document wording with “${t.name}”?`)) return
+    setQ((p) => ({ ...p, content: JSON.parse(JSON.stringify(t.content)), templateId: t.id }))
+  }
+  const currentTemplate = templates.find((t) => t.id === q.templateId)
+  const wordingLabel = !q.content
+    ? "Standard wording"
+    : currentTemplate
+      ? JSON.stringify(currentTemplate.content) === JSON.stringify(q.content)
+        ? `Template: ${currentTemplate.name}`
+        : `Template: ${currentTemplate.name} (edited)`
+      : "Custom wording (edited)"
+
   useEffect(() => {
     loadClients()
     fetchNextPi().then((pi) => pi && setQ((p) => (p.piNo ? p : { ...p, piNo: pi })))
     loadList()
+    // A fresh quotation starts with the default template, if one is set.
+    loadTemplates().then((list) => {
+      const w = startWording(list)
+      if (w.templateId) setQ((p) => (p.content || p.templateId ? p : { ...p, ...w }))
+    })
   }, [])
 
   const newQuotation = async () => {
-    setQ({ ...defaultQuotation(), piNo: await fetchNextPi() })
+    setQ({ ...defaultQuotation(), ...startWording(templates), piNo: await fetchNextPi() })
     setEditId(null)
     setStatus("Draft")
     setPreviewUrl(null)
@@ -438,6 +478,17 @@ export default function AdminQuotationsPage() {
 
   return (
     <div className="space-y-6">
+      <QuotationEditor
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        config={q}
+        templates={templates}
+        onTemplatesChanged={async () => { await loadTemplates() }}
+        onApply={(content, templateId) => {
+          setQ((p) => ({ ...p, content, templateId }))
+          setMsg({ kind: "info", text: "Document changes applied. Press Save to keep them with this quotation." })
+        }}
+      />
       <SaveToVaultDialog
         open={vaultOpen}
         onOpenChange={setVaultOpen}
@@ -612,12 +663,17 @@ export default function AdminQuotationsPage() {
                   <Input value={q.tradeName} onChange={(e) => set("tradeName", e.target.value)} />
                 </Field>
               </div>
+              {coverName(q) && (
+                <p className="-mt-2 text-[11px] text-muted-foreground">
+                  Cover letter “To”: <span className="font-semibold text-foreground">{coverName(q)}</span>
+                </p>
+              )}
 
               <div className="space-y-3 border-t pt-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Billing address</p>
                 <PartyFields p={q.bill} onChange={setBill} onPin={(pin) => pinLookup("bill", pin)} nameLabel="Billing name" />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Client name on cover letter">
+                  <Field label="Client / company name (commercials & signature)">
                     <Input value={q.clientName} onChange={(e) => set("clientName", e.target.value)} />
                   </Field>
                   <Field label="Location (City, State)">
@@ -759,6 +815,24 @@ export default function AdminQuotationsPage() {
                   <Input value={q.duration} onChange={(e) => set("duration", e.target.value)} />
                 </Field>
               </div>
+              <div className="rounded-md border p-3 space-y-2">
+                <Label className="text-xs text-muted-foreground">Document template (wording of every page)</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={q.templateId && currentTemplate ? q.templateId : "__standard"} onValueChange={pickTemplate}>
+                    <SelectTrigger className="w-[240px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__standard">Standard wording</SelectItem>
+                      {templates.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>{t.name}{t.isDefault ? " ★" : ""}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" onClick={() => setEditorOpen(true)}>
+                    <FilePenLine className="w-4 h-4 mr-2" /> Edit document
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{wordingLabel} · edit any page like a Word file, then save it as a template for next time.</p>
+              </div>
               <details className="rounded-md border p-3">
               <summary className="cursor-pointer text-sm font-medium">More options (surcharge, conditions, SEZ, complimentary products)</summary>
               <div className="space-y-4 mt-3">
@@ -848,7 +922,10 @@ export default function AdminQuotationsPage() {
                   {editId ? "Update" : "Save"}
                 </Button>
               </div>
-              <div className="flex gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button type="button" variant="outline" onClick={() => setEditorOpen(true)}>
+                  <FilePenLine className="w-4 h-4 mr-2" /> Edit document
+                </Button>
                 <Button type="button" variant="outline" onClick={() => generate("preview")} disabled={!!busy}>
                   {busy === "preview" ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Eye className="w-4 h-4 mr-2" />}
                   Preview

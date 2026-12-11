@@ -88,3 +88,29 @@ export async function upsertClientFromConfig(c: QuotationConfig, email: string |
   )
   return rows[0]?.id ?? null
 }
+
+// ── Document templates (edited wording, reusable across quotations) ──────
+
+export async function ensureQuotationTemplateTable() {
+  const g = globalThis as typeof globalThis & { __quotationTemplateTable?: Promise<void> }
+  if (!g.__quotationTemplateTable) {
+    g.__quotationTemplateTable = sql
+      .query(
+        `CREATE TABLE IF NOT EXISTS "QuotationTemplate" (
+          "id" TEXT PRIMARY KEY,
+          "name" TEXT NOT NULL,
+          "content" TEXT NOT NULL,
+          "isDefault" BOOLEAN NOT NULL DEFAULT false,
+          "createdBy" TEXT,
+          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT NOW(),
+          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT NOW()
+        )`,
+      )
+      .then(() => undefined)
+      .catch((e) => {
+        g.__quotationTemplateTable = undefined
+        throw e
+      })
+  }
+  await g.__quotationTemplateTable
+}

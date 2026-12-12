@@ -27,6 +27,9 @@ const GREEN = "#14532d"
 const INK = "#1b1d2a"
 const ORANGE = "#f26a1b"
 const W = 595.28
+/** Centre of the gap between the Basic and Advanced cards on the commercials artwork (bg4) */
+const OR_CX = 301.5
+const OR_CY = 381
 const H = 841.89
 
 const st = StyleSheet.create({
@@ -194,6 +197,12 @@ function SingleDoc({ c }: { c: PreServiceConfig }) {
         <T x={234} y={440} size={25.8} color={GREEN} weight={700} w={130} align="center">{m.showBasic && c.basicPrice != null ? `₹${inr(c.basicPrice)}` : "—"}</T>
         <T x={507} y={374} size={19.3} color={GREEN} weight={500} w={110} align="center">{m.showAdvance && c.advanceUnits != null ? `${c.advanceUnits} Units` : "—"}</T>
         <T x={518} y={440} size={25.8} color={GREEN} weight={700} w={130} align="center">{m.showAdvance && c.advancePrice != null ? `₹${inr(c.advancePrice)}` : "—"}</T>
+        {/* Both kiosks offered as alternatives: "OR" badge between the two cards */}
+        {c.kioskType === "Both" ? (
+          <View style={{ position: "absolute", left: OR_CX - 19, top: OR_CY - 19, width: 38, height: 38, borderRadius: 19, backgroundColor: "#e3f0d8", borderWidth: 3, borderColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontFamily: "Poppins", fontSize: 12.5, fontWeight: 700, color: GREEN }}>OR</Text>
+          </View>
+        ) : null}
         <T x={377} y={685} size={18.7} color={GREEN} weight={700} w={200}>Complimentary</T>
         <T x={377} y={710} size={14.9} color={GREEN} weight={700} w={200}>Kraft Reborn Products</T>
         </View>

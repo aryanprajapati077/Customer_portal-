@@ -308,19 +308,22 @@ export default function PreServiceProposalsPage() {
                   <Select value={q.kioskType} onValueChange={(v) => set("kioskType", v as PreKiosk)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Both">Basic or Advanced (both options)</SelectItem>
+                      <SelectItem value="Both">Basic OR Advanced (quote both, client picks one)</SelectItem>
                       <SelectItem value="Basic">Basic only</SelectItem>
                       <SelectItem value="Advance">Advanced only</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className={q.kioskType === "Both" ? "grid gap-3 sm:grid-cols-[1fr_auto_1fr] items-center" : "grid gap-3 sm:grid-cols-2"}>
                   {m.showBasic && (
                     <div className="rounded-lg border p-3 grid grid-cols-2 gap-3">
                       <div className="col-span-2 text-sm font-medium">Basic Kiosk</div>
                       <Field label="Recommended units"><Input {...numIn("basicUnits")} /></Field>
                       <Field label="Annual service price (₹)"><Input {...numIn("basicPrice")} /></Field>
                     </div>
+                  )}
+                  {q.kioskType === "Both" && (
+                    <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">OR</div>
                   )}
                   {m.showAdvance && (
                     <div className="rounded-lg border p-3 grid grid-cols-2 gap-3">
@@ -330,6 +333,11 @@ export default function PreServiceProposalsPage() {
                     </div>
                   )}
                 </div>
+                {q.kioskType === "Both" && (q.basicUnits == null || q.basicPrice == null || q.advanceUnits == null || q.advancePrice == null) && (
+                  <p className="text-xs text-amber-700">
+                    Fill units and price for both kiosks, e.g. 5 Basic OR 3 Advanced. Any empty value prints as “—” in the PDF.
+                  </p>
+                )}
               </CardContent>
             </Card>
 

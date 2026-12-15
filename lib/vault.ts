@@ -82,8 +82,15 @@ export function parseFy(raw: unknown): number | null {
   return start
 }
 
-/** Vercel caps a function request body at 4.5 MB; keep a margin for the multipart envelope. */
-export const VAULT_MAX_BYTES = 4 * 1024 * 1024
+/** Largest file the vault accepts. */
+export const VAULT_MAX_BYTES = 10 * 1024 * 1024
+/**
+ * Vercel caps a function request body at 4.5 MB, so files larger than this are sent in pieces
+ * of this size (with a margin for the multipart envelope) and joined on the server.
+ */
+export const VAULT_CHUNK_BYTES = 3.5 * 1024 * 1024
+/** Pieces a single upload may have (10 MB / 3.5 MB → 3). */
+export const VAULT_MAX_PARTS = Math.ceil(VAULT_MAX_BYTES / VAULT_CHUNK_BYTES)
 
 export type VaultFile = {
   id: string
@@ -359,6 +366,37 @@ async function removeObject(key: string) {
     return
   }
   await store.client.send(new DeleteObjectCommand({ Bucket: store.bucket, Key: key }))
+}
+
+// ── Uploads in pieces (files over VAULT_CHUNK_BYTES) ─────────────────────
+// Each piece is kept as a temporary object until the last one arrives; then the pieces are
+// joined, saved as one vault file, and removed.
+
+const UPLOAD_ID_RE = /^[A-Za-z0-9-]{8,64}$/
+
+export function isValidUploadId(id: string) {
+  return UPLOAD_ID_RE.test(id)
+}
+
+const partKey = (uploadId: string, part: number) => `vault/_uploads/${uploadId}/${String(part).padStart(3, "0")}`
+
+export async function saveVaultUploadPart(uploadId: string, part: number, body: Buffer) {
+  if (!isValidUploadId(uploadId)) throw new Error("Invalid upload id")
+  await putObject(partKey(uploadId, part), body, "application/octet-stream")
+}
+
+/** Joins pieces 0…parts-1 in order and deletes them. Throws if one is missing. */
+export async function assembleVaultUpload(uploadId: string, parts: number): Promise<Buffer> {
+  if (!isValidUploadId(uploadId)) throw new Error("Invalid upload id")
+  const pieces: Buffer[] = []
+  for (let i = 0; i < parts; i++) pieces.push(await readVaultObject(partKey(uploadId, i)))
+  await discardVaultUpload(uploadId, parts)
+  return Buffer.concat(pieces)
+}
+
+export async function discardVaultUpload(uploadId: string, parts: number) {
+  if (!isValidUploadId(uploadId)) return
+  await Promise.all(Array.from({ length: parts }, (_, i) => removeObject(partKey(uploadId, i)).catch(() => undefined)))
 }
 
 export async function saveVaultFile(options: {

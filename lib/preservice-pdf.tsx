@@ -358,6 +358,10 @@ const PEACH = "#fdebdc"
 const FLEX_H = 300
 /** Top of the kiosk-ownership / Kraft Reborn box on the commercials artwork. */
 const FLEX_BOTTOM = 668
+/** Top of the "Kiosks are provided… / Complimentary…" box on each location-wise commercials artwork
+ *  (it sits higher on the short-table artworks); the flexible options must end above it. */
+const P7_BOX_TOP: Record<string, number> = { "ml7_04.jpg": 624, "ml7_05.jpg": 641, "ml7_06.jpg": 666 }
+const flexBottomFor = (bg: string) => Math.min(FLEX_BOTTOM, (P7_BOX_TOP[bg] ?? 680) - 10)
 
 /** Calendar outline icon; `fill` decides the marks inside (dots, two blocks or a full row). */
 function CalIcon({ k, fill }: { k: number; fill: "dots" | "two" | "row" }) {
@@ -587,6 +591,36 @@ function paginate<R>(rows: R[], kind: "p3" | "p5" | "p7"): TablePage<R>[] {
   })
 }
 
+function OrBadge({ cx, cy, d, size }: { cx: number; cy: number; d: number; size: number }) {
+  return (
+    <View style={{ position: "absolute", left: cx - d / 2, top: cy - d / 2, width: d, height: d, borderRadius: d / 2, backgroundColor: "#e3f0d8", borderWidth: 2.5, borderColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ fontFamily: "Poppins", fontSize: size, fontWeight: 700, color: GREEN }}>OR</Text>
+    </View>
+  )
+}
+
+/** Location-wise commercials, Basic OR Advanced: redraw the header of the last two columns as
+ *  "Annual Service Price (₹) + GST" over Basic | Advanced (same style as the "Kiosk Mix" header). */
+function AltPriceHeader({ y0 }: { y0: number }) {
+  const X = COLS.p7
+  const x0 = X[5] + EXTRA_W / 2
+  const x1 = X[7] + 0.4
+  const mid = (X[5] + X[7]) / 2
+  const top = y0 - 45.8
+  const split = y0 - 22
+  return (
+    <>
+      <View style={{ position: "absolute", left: x0, top, width: x1 - x0, height: y0 - top, backgroundColor: "#0b5e2a", borderTopRightRadius: 9 }} />
+      <View style={{ position: "absolute", left: x0, top: split, width: mid - x0, height: y0 - split, backgroundColor: "#fcefd2" }} />
+      <View style={{ position: "absolute", left: mid, top: split, width: x1 - mid, height: y0 - split, backgroundColor: "#dcebd2" }} />
+      <View style={{ position: "absolute", left: mid - 0.3, top: split, width: 0.6, height: y0 - split, backgroundColor: "#8fb48a" }} />
+      <Cell x0={x0} x1={x1} y={top} h={split - top} size={9.6} weight={700} color="#ffffff">Annual Service Price (₹) + GST</Cell>
+      <Cell x0={x0} x1={mid} y={split} h={y0 - split} size={10.4} weight={700} color={INK}>Basic</Cell>
+      <Cell x0={mid} x1={x1} y={split} h={y0 - split} size={10.4} weight={700} color={INK}>Advanced</Cell>
+    </>
+  )
+}
+
 function MultiDoc({ c }: { c: PreServiceConfig }) {
   const m = computeMulti(c)
   const n = m.sites
@@ -597,13 +631,16 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
   const X3 = COLS.p3
   const X5 = COLS.p5
   const X7 = COLS.p7
+  // Basic OR Advanced: the last two columns become two price columns of equal width.
+  const X7A = [...X7.slice(0, 5), X7[5], (X7[5] + X7[7]) / 2, X7[7]]
 
   // Flexible collection options go under the last commercials table when at least ~82% of their height fits.
   const p7 = paginate(rows, "p7")
   const last7 = p7[p7.length - 1]
   const tableEnd = last7.L.y0 + last7.rows.length * last7.L.rowH + (last7.L.total ? last7.L.total[1] - last7.L.total[0] : 0)
   const flexTop = tableEnd + 14
-  const flexK = Math.min(1, (FLEX_BOTTOM - flexTop) / FLEX_H)
+  const flexBottom = flexBottomFor(last7.L.bg)
+  const flexK = Math.min(1, (flexBottom - flexTop) / FLEX_H)
   const flexInline = c.showCollection && last7.total && flexK >= 0.82 ? { top: flexTop, k: flexK } : null
   const banner = flexBanner(c.sites.map((x) => x.name.trim()))
 
@@ -747,9 +784,32 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
         <>
           <Logo x={31.6} y={18.6} w={114} />
           <T x={99.7} y={229} size={20.3} color={INK} weight={500} w={90} align="center">{String(n)}</T>
-          <T x={270.7} y={229} size={20.3} color={INK} weight={500} w={90} align="center">{String(m.kiosks)}</T>
-          <T x={488} y={236} size={fitW(`${m.basic} Basic | ${m.adv} Advanced`, 13.6, 160)} color={INK} weight={500} w={170} align="center">{`${m.basic} Basic | ${m.adv} Advanced`}</T>
-          {(() => {
+          {m.alt ? (
+            <>
+              {/* Left-aligned under the artwork's labels so longer values never run into the icons */}
+              <T x={262.5} y={229} size={fitW(`${m.basic} or ${m.adv}`, 20.3, 74)} color={INK} weight={500} w={80}>{`${m.basic} or ${m.adv}`}</T>
+              <T x={414} y={236} size={fitW(`${m.basic} Basic OR ${m.adv} Advanced`, 13.6, 154)} color={INK} weight={500} w={160}>{`${m.basic} Basic OR ${m.adv} Advanced`}</T>
+            </>
+          ) : (
+            <>
+              <T x={270.7} y={229} size={20.3} color={INK} weight={500} w={90} align="center">{String(m.kiosks)}</T>
+              <T x={488} y={236} size={fitW(`${m.basic} Basic | ${m.adv} Advanced`, 13.6, 160)} color={INK} weight={500} w={170} align="center">{`${m.basic} Basic | ${m.adv} Advanced`}</T>
+            </>
+          )}
+          {m.alt ? (
+            <>
+              {/* Two alternative prices side by side, "OR" between them */}
+              {([["Basic Option", m.basicPrice, 360], ["Advanced Option", m.advPrice, 498]] as const).map(([label, v, cx]) => (
+                <View key={label} style={{ position: "absolute", left: cx - 60, top: 322, width: 120, alignItems: "center" }}>
+                  <Text style={{ fontFamily: "Poppins", fontSize: 9.5, fontWeight: 500, color: INK }}>{label}</Text>
+                  <Text style={{ fontFamily: "Poppins", fontSize: fitW(`₹${inr(v)}`, 22, 104, true), fontWeight: 700, color: GREEN, lineHeight: 1.25 }}>{`₹${inr(v)}`}</Text>
+                  <Text style={{ fontFamily: "Poppins", fontSize: 9, fontWeight: 700, color: GREEN }}>+ GST</Text>
+                </View>
+              ))}
+              <OrBadge cx={429} cy={352} d={26} size={9} />
+              <OrBadge cx={427} cy={451.5} d={26} size={9} />
+            </>
+          ) : (() => {
             const ps = Math.min(31.2, (31.2 * 250) / (textWidth(`₹${inr(m.price)}`, 31.2, true) + textWidth(" + GST", 19.2, true)))
             return (
               <Text style={{ position: "absolute", top: 336, left: 289, width: 280, textAlign: "center", fontFamily: "Poppins", fontWeight: 700, fontSize: ps, color: GREEN, lineHeight: 1.4 }} wrap={false}>
@@ -767,14 +827,15 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
       {/* 7 — Location-wise commercials, with the flexible collection options under the table when they fit */}
       {p7.map(({ L, rows: pr, total }, pi) => bgPage(`p7-${pi}`, L.bg, (
         <>
+          {m.alt ? <AltPriceHeader y0={L.y0} /> : null}
           {total && flexInline ? (
             <>
               {/* Replaces the "Fully managed / Included in annual service" artwork below the table. */}
-              <View style={{ position: "absolute", left: 8, top: flexInline.top - 8, width: W - 16, height: FLEX_BOTTOM - flexInline.top + 10, backgroundColor: "#fefefe" }} />
+              <View style={{ position: "absolute", left: 8, top: flexInline.top - 8, width: W - 16, height: flexBottom - flexInline.top + 10, backgroundColor: "#fefefe" }} />
               <FlexOptions c={c} top={flexInline.top} k={flexInline.k} headline={banner.headline} who={banner.who} />
             </>
           ) : null}
-          <Grid xs={X7} y0={L.y0} rowH={L.rowH} n={pr.length} hLines shade={{ x0: X7[4], x1: X7[5], color: "#eef6ea" }} />
+          <Grid xs={m.alt ? X7A : X7} y0={L.y0} rowH={L.rowH} n={pr.length} hLines shade={{ x0: X7[4], x1: X7[5], color: "#eef6ea" }} />
           {pr.map((r, k) => {
             const y = L.y0 + k * L.rowH
             const h = L.rowH
@@ -785,8 +846,17 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
                 <Txt xs={X7} c={2} y={y} h={h} size={L.size[2]} pad={L.pad[1]} text={r.city} />
                 <Num xs={X7} c={3} y={y} h={h} size={L.size[3]} text={String(r.basic)} />
                 <Num xs={X7} c={4} y={y} h={h} size={L.size[4]} text={String(r.adv)} />
-                <Num xs={X7} c={5} y={y} h={h} size={L.size[5]} text={String(r.kiosks)} />
-                <Num xs={X7} c={6} y={y} h={h} size={L.size[6]} text={inr(r.price)} />
+                {m.alt ? (
+                  <>
+                    <Num xs={X7A} c={5} y={y} h={h} size={L.size[5]} text={inr(r.basicPrice)} />
+                    <Num xs={X7A} c={6} y={y} h={h} size={L.size[6]} text={inr(r.advPrice)} />
+                  </>
+                ) : (
+                  <>
+                    <Num xs={X7} c={5} y={y} h={h} size={L.size[5]} text={String(r.kiosks)} />
+                    <Num xs={X7} c={6} y={y} h={h} size={L.size[6]} text={inr(r.price)} />
+                  </>
+                )}
               </React.Fragment>
             )
           })}
@@ -800,10 +870,17 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
             return (
               <>
                 <View style={{ position: "absolute", left: X7[0], top: y, width: X7[7] - X7[0], height: h, backgroundColor: TOTAL_BG, borderWidth: EXTRA_W, borderColor: LINE, borderBottomLeftRadius: 9, borderBottomRightRadius: 9 }} />
-                {X7.slice(1, 7).map((x) => <View key={x} style={{ position: "absolute", left: x - EXTRA_W / 2, top: y, width: EXTRA_W, height: h, backgroundColor: LINE }} />)}
+                {(m.alt ? X7A : X7).slice(1, 7).map((x) => <View key={x} style={{ position: "absolute", left: x - EXTRA_W / 2, top: y, width: EXTRA_W, height: h, backgroundColor: LINE }} />)}
                 <Cell x0={X7[0]} x1={X7[3]} y={y} h={h} size={L.tot.label} weight={700}>Total</Cell>
                 <Num xs={X7} c={3} y={y} h={h} size={s} bold color={GREEN} text={String(m.basic)} />
                 <Num xs={X7} c={4} y={y} h={h} size={s} bold color={GREEN} text={String(m.adv)} />
+                {m.alt ? (
+                  <>
+                    <Num xs={X7A} c={5} y={y} h={h} size={14.9} bold color={GREEN} text={`₹${inr(m.basicPrice)}`} />
+                    <Num xs={X7A} c={6} y={y} h={h} size={14.9} bold color={GREEN} text={`₹${inr(m.advPrice)}`} />
+                  </>
+                ) : (
+                <>
                 <Num xs={X7} c={5} y={y} h={h} size={s} bold color={GREEN} text={String(m.kiosks)} />
                 <View style={{ position: "absolute", left: X7[6], top: y, width: X7[7] - X7[6], height: h, justifyContent: "center" }}>
                   <Text style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 14.9 * k, color: GREEN, textAlign: "center" }}>
@@ -811,6 +888,8 @@ function MultiDoc({ c }: { c: PreServiceConfig }) {
                     <Text style={{ fontSize: 10.72 * k }}>{" + GST"}</Text>
                   </Text>
                 </View>
+                </>
+                )}
               </>
             )
           })()}

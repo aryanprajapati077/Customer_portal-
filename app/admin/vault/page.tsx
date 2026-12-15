@@ -231,7 +231,9 @@ function CustomerVault({
   const [years, setYears] = useState<VaultYear[]>([])
   const [folders, setFolders] = useState<VaultFolder[]>([])
   const [files, setFiles] = useState<VaultFile[]>([])
-  const [maxBytes, setMaxBytes] = useState(4 * 1024 * 1024)
+  const [maxBytes, setMaxBytes] = useState(10 * 1024 * 1024)
+  const [chunkBytes, setChunkBytes] = useState(3.5 * 1024 * 1024)
+  const [progress, setProgress] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null)
@@ -255,6 +257,7 @@ function CustomerVault({
       setFolders(data.folders)
       setFiles(data.files)
       setMaxBytes(data.maxBytes)
+      if (data.chunkBytes) setChunkBytes(data.chunkBytes)
       const list = await listRes.json().catch(() => null)
       setCustomer((list?.customers as VaultCustomer[] | undefined)?.find((c) => c.id === customerId) ?? null)
     } catch (e) {
@@ -290,21 +293,44 @@ function CustomerVault({
     if (!chosen.length) return
     const big = chosen.filter((f) => f.size > maxBytes)
     const ok = chosen.filter((f) => f.size <= maxBytes)
-    if (big.length) setNotice({ tone: "err", text: `Over 4 MB, not uploaded: ${big.map((f) => f.name).join(", ")}` })
+    const maxMb = Math.round(maxBytes / 1048576)
+    if (big.length) setNotice({ tone: "err", text: `Over ${maxMb} MB, not uploaded: ${big.map((f) => f.name).join(", ")}` })
     if (!ok.length) return
     setUploading(true)
     let done = 0
     try {
-      // One request per file keeps each request under the 4.5 MB function body limit.
-      for (const f of ok) {
+      // Each request must stay under the 4.5 MB function body limit: one request per file,
+      // and files larger than one piece are sent in pieces that the server joins together.
+      const send = async (f: File, blob: Blob, extra?: Record<string, string>) => {
         const fd = new FormData()
         fd.append("customerId", customerId)
         fd.append("fy", fy)
         fd.append("folder", folder)
-        fd.append("file", f)
+        for (const [k, v] of Object.entries(extra ?? {})) fd.append(k, v)
+        fd.append("file", blob, f.name)
         const res = await fetch("/api/admin/vault", { method: "POST", body: fd })
-        const data = await res.json().catch(() => ({ success: false, error: "Upload failed" }))
+        const data = await res.json().catch(() => ({ success: false, error: res.status === 413 ? "File too large" : "Upload failed" }))
         if (!res.ok || !data.success) throw new Error(`${f.name}: ${data.error || "Upload failed"}`)
+      }
+      for (const f of ok) {
+        if (f.size <= chunkBytes) {
+          setProgress(`Uploading ${f.name}…`)
+          await send(f, f)
+        } else {
+          const parts = Math.ceil(f.size / chunkBytes)
+          const uploadId = crypto.randomUUID()
+          for (let i = 0; i < parts; i++) {
+            setProgress(`Uploading ${f.name}… ${Math.round((i / parts) * 100)}%`)
+            await send(f, f.slice(i * chunkBytes, Math.min(f.size, (i + 1) * chunkBytes)), {
+              uploadId,
+              part: String(i),
+              parts: String(parts),
+              size: String(f.size),
+              fileName: f.name,
+              contentType: f.type,
+            })
+          }
+        }
         done++
       }
       if (!big.length) setNotice({ tone: "ok", text: `${done} file${done === 1 ? "" : "s"} uploaded to ${fy} / ${folder}` })
@@ -312,6 +338,7 @@ function CustomerVault({
       setNotice({ tone: "err", text: e instanceof Error ? e.message : "Upload failed" })
     } finally {
       setUploading(false)
+      setProgress(null)
       if (inputRef.current) inputRef.current.value = ""
       load()
     }
@@ -572,10 +599,10 @@ function CustomerVault({
                   {fy} / {folder}
                 </span>
               </p>
-              <p className="text-[12px] text-[#86868b]">PDF, images, Word, Excel… up to 4 MB each</p>
+              <p className="text-[12px] text-[#86868b]">PDF, images, Word, Excel… up to {Math.round(maxBytes / 1048576)} MB each</p>
               {uploading ? (
                 <p className="flex items-center gap-1.5 text-[12px] text-[#1B7339]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading…
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> {progress ?? "Uploading…"}
                 </p>
               ) : null}
               <input ref={inputRef} type="file" multiple hidden onChange={(e) => upload(e.target.files)} />

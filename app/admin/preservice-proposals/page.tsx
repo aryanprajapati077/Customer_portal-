@@ -276,26 +276,57 @@ export default function PreServiceProposalsPage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
+                <Field label="Kiosk plan" className="max-w-md">
+                  <Select value={q.multiKiosk} onValueChange={(v) => set("multiKiosk", v as PreServiceConfig["multiKiosk"])}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Both">Basic OR Advanced (quote both, client picks one)</SelectItem>
+                      <SelectItem value="Mix">Basic + Advanced together (one combined price)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
                 <div className="grid gap-3 sm:grid-cols-2 max-w-md">
                   <Field label="Basic rate / kiosk / yr (₹)"><Input type="number" min={0} value={q.basicRate} onChange={(e) => set("basicRate", Number(e.target.value) || 0)} /></Field>
                   <Field label="Advanced rate / kiosk / yr (₹)"><Input type="number" min={0} value={q.advanceRate} onChange={(e) => set("advanceRate", Number(e.target.value) || 0)} /></Field>
                 </div>
-                {q.sites.map((x, i) => (
-                  <div key={i} className="rounded-lg border p-3 grid gap-3 grid-cols-2 sm:grid-cols-6 items-end">
-                    <Field label={`${i + 1}. Location / property`} className="col-span-2 sm:col-span-2"><Input value={x.name} onChange={(e) => setSite(i, { name: e.target.value })} placeholder="Adani Corporate Park - Block A" /></Field>
-                    <Field label="City"><Input value={x.city} onChange={(e) => setSite(i, { city: e.target.value })} /></Field>
-                    <Field label="Occupancy"><Input type="number" min={0} value={x.occupancy ?? ""} onChange={(e) => setSite(i, { occupancy: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
-                    <Field label="Smoking zones"><Input type="number" min={0} value={x.zones ?? ""} onChange={(e) => setSite(i, { zones: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
-                    <div className="flex items-end gap-2">
-                      <Field label="Basic"><Input type="number" min={0} value={x.basicUnits ?? ""} onChange={(e) => setSite(i, { basicUnits: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
-                      <Field label="Adv."><Input type="number" min={0} value={x.advanceUnits ?? ""} onChange={(e) => setSite(i, { advanceUnits: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
-                      <Button size="icon" variant="ghost" title="Remove" disabled={q.sites.length === 1} onClick={() => set("sites", q.sites.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4 text-red-600" /></Button>
+                {q.sites.map((x, i) => {
+                  const r = mm.rows[i]
+                  const unitsIn = (key: "basicUnits" | "advanceUnits") => (
+                    <Input
+                      type="number"
+                      min={0}
+                      className="w-20"
+                      value={x[key] ?? ""}
+                      onChange={(e) => setSite(i, { [key]: e.target.value === "" ? null : Number(e.target.value) })}
+                    />
+                  )
+                  return (
+                    <div key={i} className="rounded-lg border p-3 space-y-3">
+                      <div className="grid gap-3 grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] items-end">
+                        <Field label={`${i + 1}. Location / property`} className="col-span-2 sm:col-span-1"><Input value={x.name} onChange={(e) => setSite(i, { name: e.target.value })} placeholder="Adani Corporate Park - Block A" /></Field>
+                        <Field label="City"><Input value={x.city} onChange={(e) => setSite(i, { city: e.target.value })} /></Field>
+                        <Field label="Occupancy"><Input type="number" min={0} value={x.occupancy ?? ""} onChange={(e) => setSite(i, { occupancy: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
+                        <Field label="Smoking zones"><Input type="number" min={0} value={x.zones ?? ""} onChange={(e) => setSite(i, { zones: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
+                        <Button size="icon" variant="ghost" title="Remove location" disabled={q.sites.length === 1} onClick={() => set("sites", q.sites.filter((_, j) => j !== i))}><Trash2 className="w-4 h-4 text-red-600" /></Button>
+                      </div>
+                      <div className="flex flex-wrap items-end gap-3">
+                        <Field label="Basic kiosks">{unitsIn("basicUnits")}</Field>
+                        {q.multiKiosk === "Both" ? (
+                          <div className="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-800">OR</div>
+                        ) : (
+                          <div className="mb-2 text-sm font-semibold text-muted-foreground">+</div>
+                        )}
+                        <Field label="Advanced kiosks">{unitsIn("advanceUnits")}</Field>
+                        <div className="mb-2 ml-auto text-xs text-muted-foreground text-right">
+                          Smokers {inr(r.smokers)} ·{" "}
+                          {q.multiKiosk === "Both"
+                            ? <>Basic ₹{inr(r.basicPrice)} <b>OR</b> Advanced ₹{inr(r.advPrice)} + GST</>
+                            : <>Annual price ₹{inr(r.price)} + GST</>}
+                        </div>
+                      </div>
                     </div>
-                    <div className="col-span-2 sm:col-span-6 text-xs text-muted-foreground -mt-1">
-                      Smokers {inr(mm.rows[i].smokers)} · Annual price ₹{inr(mm.rows[i].price)} + GST
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </CardContent>
             </Card>
               </>
@@ -316,20 +347,20 @@ export default function PreServiceProposalsPage() {
                 </Field>
                 <div className={q.kioskType === "Both" ? "grid gap-3 sm:grid-cols-[1fr_auto_1fr] items-center" : "grid gap-3 sm:grid-cols-2"}>
                   {m.showBasic && (
-                    <div className="rounded-lg border p-3 grid grid-cols-2 gap-3">
+                    <div className="rounded-lg border p-3 grid grid-cols-[5rem_1fr] gap-3 items-end">
                       <div className="col-span-2 text-sm font-medium">Basic Kiosk</div>
-                      <Field label="Recommended units"><Input {...numIn("basicUnits")} /></Field>
-                      <Field label="Annual service price (₹)"><Input {...numIn("basicPrice")} /></Field>
+                      <Field label="Units"><Input {...numIn("basicUnits")} placeholder="5" /></Field>
+                      <Field label="Annual price (₹)"><Input {...numIn("basicPrice")} placeholder="75000" /></Field>
                     </div>
                   )}
                   {q.kioskType === "Both" && (
-                    <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">OR</div>
+                    <div className="mx-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-bold text-emerald-800">OR</div>
                   )}
                   {m.showAdvance && (
-                    <div className="rounded-lg border p-3 grid grid-cols-2 gap-3">
+                    <div className="rounded-lg border p-3 grid grid-cols-[5rem_1fr] gap-3 items-end">
                       <div className="col-span-2 text-sm font-medium">Advanced Kiosk</div>
-                      <Field label="Recommended units"><Input {...numIn("advanceUnits")} /></Field>
-                      <Field label="Annual service price (₹)"><Input {...numIn("advancePrice")} /></Field>
+                      <Field label="Units"><Input {...numIn("advanceUnits")} placeholder="3" /></Field>
+                      <Field label="Annual price (₹)"><Input {...numIn("advancePrice")} placeholder="90000" /></Field>
                     </div>
                   )}
                 </div>
@@ -403,8 +434,18 @@ export default function PreServiceProposalsPage() {
                 {multi ? (
                   <>
                     <div className="flex justify-between"><span className="text-muted-foreground">Locations</span><span>{mm.sites}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">Basic ({mm.basic}) + Advanced ({mm.adv})</span><span>{mm.kiosks} kiosks</span></div>
-                    <div className="flex justify-between font-medium"><span>Annual service</span><span>₹{inr(mm.price)} + GST</span></div>
+                    {mm.alt ? (
+                      <>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Basic ({mm.basic} kiosks)</span><span>₹{inr(mm.basicPrice)} + GST</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Advanced ({mm.adv} kiosks)</span><span>₹{inr(mm.advPrice)} + GST</span></div>
+                        <p className="text-xs text-muted-foreground">Both are offered as alternatives (&ldquo;OR&rdquo;); the client picks one.</p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Basic ({mm.basic}) + Advanced ({mm.adv})</span><span>{mm.kiosks} kiosks</span></div>
+                        <div className="flex justify-between font-medium"><span>Annual service</span><span>₹{inr(mm.price)} + GST</span></div>
+                      </>
+                    )}
                     <div className="border-t pt-2 text-xs text-muted-foreground space-y-0.5">
                       <div>Smokers {inr(mm.smokers)} · Zones {mm.zones}</div>
                       <div>Butts/yr: {inr(mm.butts)}</div>

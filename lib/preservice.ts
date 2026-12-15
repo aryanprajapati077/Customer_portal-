@@ -26,6 +26,8 @@ export const DEFAULT_WEEKLY_PRICE = 7500
 
 export type PreServiceConfig = {
   mode: "single" | "multi"
+  /** Multi-location: "Mix" = Basic + Advanced together at one combined price; "Both" = Basic OR Advanced, quoted as two alternatives */
+  multiKiosk: "Mix" | "Both"
   surveyDateTo: string
   sites: PreSite[]
   basicRate: number
@@ -59,7 +61,7 @@ export type PreServiceConfig = {
 
 export function defaultPreService(): PreServiceConfig {
   return {
-    mode: "single", surveyDateTo: todayIso(), sites: [emptySite()], basicRate: DEFAULT_BASIC_RATE, advanceRate: DEFAULT_ADVANCE_RATE,
+    mode: "single", multiKiosk: "Both", surveyDateTo: todayIso(), sites: [emptySite()], basicRate: DEFAULT_BASIC_RATE, advanceRate: DEFAULT_ADVANCE_RATE,
     refNo: "", name: "", address: "", city: "", surveyDate: todayIso(), proposalDate: todayIso(), locations: 1,
     occupancy: null, smokers: null, zones: null, kioskType: "Both",
     basicUnits: null, basicPrice: null, advanceUnits: null, advancePrice: null,
@@ -86,6 +88,8 @@ export function coercePreService(raw: unknown): PreServiceConfig {
   })
   return {
     mode: r.mode === "multi" ? "multi" : "single",
+    // Proposals saved before the option existed were a combined mix.
+    multiKiosk: r.multiKiosk === "Both" ? "Both" : "Mix",
     surveyDateTo: str(r.surveyDateTo, 10) || d.surveyDateTo,
     sites: sites.length ? sites : [emptySite()],
     basicRate: num(r.basicRate) ?? DEFAULT_BASIC_RATE,
@@ -185,6 +189,8 @@ export function computeMulti(c: PreServiceConfig) {
       adv,
       kiosks: basic + adv,
       price: basic * c.basicRate + adv * c.advanceRate,
+      basicPrice: basic * c.basicRate,
+      advPrice: adv * c.advanceRate,
     }
   })
   const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((a, r) => a + f(r), 0)
@@ -199,6 +205,10 @@ export function computeMulti(c: PreServiceConfig) {
     adv: sum((r) => r.adv),
     kiosks: sum((r) => r.kiosks),
     price: sum((r) => r.price),
+    basicPrice: sum((r) => r.basicPrice),
+    advPrice: sum((r) => r.advPrice),
+    /** Basic OR Advanced quoted as alternatives */
+    alt: c.multiKiosk === "Both",
     ...impactOf(smokers),
   }
 }

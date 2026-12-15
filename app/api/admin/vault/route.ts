@@ -2,7 +2,13 @@ import { type NextRequest, NextResponse } from "next/server"
 import { requireAdminSession } from "@/lib/admin-auth-server"
 import { hasAdminPermission } from "@/lib/admin-permissions"
 import {
+  VAULT_CHUNK_BYTES,
   VAULT_MAX_BYTES,
+  VAULT_MAX_PARTS,
+  assembleVaultUpload,
+  discardVaultUpload,
+  isValidUploadId,
+  saveVaultUploadPart,
   cleanFolderName,
   createVaultFolder,
   customerExists,
@@ -38,7 +44,7 @@ export async function GET(request: NextRequest) {
     const customerId = sp.get("customerId")
     if (customerId) {
       if (!(await customerExists(customerId))) return fail("Customer not found", 404)
-      return NextResponse.json({ success: true, ...(await listVault(customerId)), maxBytes: VAULT_MAX_BYTES })
+      return NextResponse.json({ success: true, ...(await listVault(customerId)), maxBytes: VAULT_MAX_BYTES, chunkBytes: VAULT_CHUNK_BYTES })
     }
     const [customers, onboarding] = await Promise.all([listVaultCustomers(sp.get("q") || ""), onboardingSummary()])
     return NextResponse.json({ success: true, customers, onboarding })
@@ -62,20 +68,68 @@ function storageErrorMessage(e: unknown) {
   return `Upload failed${err?.name ? ` (${err.name})` : ""}`
 }
 
-/** Multipart upload: customerId, fy ("2025-26"), folder, file (one or more). */
+const MAX_MB = Math.round(VAULT_MAX_BYTES / 1024 / 1024)
+
+/**
+ * Multipart upload: customerId, fy ("2025-26"), folder, file (one or more).
+ * Files over VAULT_CHUNK_BYTES come in pieces, one request each, with extra fields
+ * uploadId, part (0-based), parts (count), fileName, contentType and size (whole file);
+ * the file is saved when its last piece arrives.
+ */
 export async function POST(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const form = await request.formData().catch(() => null)
-  if (!form) return fail("Upload too large or invalid (max 4 MB per upload)", 413)
+  if (!form) return fail(`Upload too large or invalid (max ${MAX_MB} MB per file)`, 413)
   const customerId = String(form.get("customerId") || "")
   const fy = cleanFy(form.get("fy"))
   const folder = cleanFolderName(form.get("folder"))
   if (!customerId || !fy || !folder) return fail("Customer, year and folder are required")
   const files = form.getAll("file").filter((f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f)
   if (!files.length) return fail("Choose a file to upload")
-  const tooBig = files.find((f) => f.size > VAULT_MAX_BYTES)
-  if (tooBig) return fail(`${tooBig.name} is larger than 4 MB`, 413)
+
+  const uploadId = String(form.get("uploadId") || "")
+  if (uploadId) {
+    const part = Number(form.get("part"))
+    const parts = Number(form.get("parts"))
+    const size = Number(form.get("size"))
+    const fileName = String(form.get("fileName") || "").slice(0, 300)
+    if (!isValidUploadId(uploadId) || !Number.isInteger(part) || !Number.isInteger(parts) || parts < 2 || parts > VAULT_MAX_PARTS || part < 0 || part >= parts || !fileName) {
+      return fail("Invalid upload piece")
+    }
+    if (!(size > 0) || size > VAULT_MAX_BYTES) return fail(`${fileName} is larger than ${MAX_MB} MB`, 413)
+    if (files[0].size > VAULT_CHUNK_BYTES + 1024) return fail("Upload piece too large", 413)
+    try {
+      if (part === 0 && !(await customerExists(customerId))) return fail("Customer not found", 404)
+      await saveVaultUploadPart(uploadId, part, Buffer.from(await files[0].arrayBuffer()))
+      if (part < parts - 1) return NextResponse.json({ success: true, received: part + 1, parts })
+      const body = await assembleVaultUpload(uploadId, parts).catch((e) => {
+        console.error("Vault assemble error:", e)
+        return null
+      })
+      if (!body) {
+        await discardVaultUpload(uploadId, parts)
+        return fail(`${fileName}: some pieces did not arrive, please upload it again`)
+      }
+      if (body.length !== size || body.length > VAULT_MAX_BYTES) return fail(`${fileName}: upload was incomplete, please try again`)
+      const saved = await saveVaultFile({
+        customerId,
+        fy,
+        folder,
+        fileName,
+        contentType: String(form.get("contentType") || ""),
+        body,
+        uploadedBy: a.session.name || a.session.email,
+      })
+      return NextResponse.json({ success: true, files: [saved] })
+    } catch (e) {
+      console.error("Vault piece upload error:", e)
+      return fail(storageErrorMessage(e), 500)
+    }
+  }
+
+  const tooBig = files.find((f) => f.size > Math.min(VAULT_MAX_BYTES, VAULT_CHUNK_BYTES + 512 * 1024))
+  if (tooBig) return fail(`${tooBig.name} is too large for one request; upload it again from the vault page`, 413)
   try {
     if (!(await customerExists(customerId))) return fail("Customer not found", 404)
     const saved = []

@@ -6,7 +6,7 @@
  * saved as a reusable template. `null` content on a quotation = the standard wording.
  *
  * Text supports **bold** and these placeholders, filled in from the form:
- *   {client} {brand} {trade} {city} {date} {piNo}
+ *   {client} {brand} {trade} {city} {date} {piNo} {duration}
  */
 
 export type ListItem = { text: string; sub: string[] }
@@ -136,18 +136,18 @@ export function defaultContent(): QuotationContent {
       blocks: [
         h("SCOPE OF SERVICES"),
         list([
-          "Installation of cigarette waste disposal units on rental basis",
-          "Maintenance of cigarette waste disposal units",
-          "Door collection of cigarette waste as per agreed schedule",
-          "Service impact reporting",
-          "Cigarette waste management certification",
-          "Providing recycled products equivalent to the commercial value (taxable amount) as per mutual agreement",
+          "Installation of cigarette waste disposal units on rental basis for the period of {duration}, effective from the date of installation.",
+          "Maintenance of cigarette waste disposal units shall be carried out as and when required by the Service Provider, and the Client may also request maintenance whenever required.",
+          "Door collection of cigarette waste will happen on a monthly basis.",
+          "Service impact reporting will be provided every month.",
+          "Cigarette waste management certification.",
+          "Providing recycled products equivalent to the commercial value (taxable amount) as per mutual agreement within 30 days after receiving payment & product confirmation.",
         ]),
         h("SERVICE PROVIDER RESPONSIBILITIES"),
         list([
           "The Service Provider shall provide cigarette waste management services as part of the agreed service plan.",
           "The Service Provider shall collect cigarette waste as per the agreed service schedule.",
-          "The Service Provider shall provide periodic service impact reports covering collection, processing, recycling, and environmental impact.",
+          "The Service Provider shall provide periodic service impact reports covering collection, processing, recycling, and environmental impact once a month, and the Client can check them at any time on the portal.",
           "The Service Provider shall provide certification for maintaining a cigarette waste-free premise.",
           "The Service Provider shall provide recycled products equivalent to the taxable commercial value, based on mutual agreement with the Client.",
           "In case any kiosk or disposal unit is found missing from the Client’s premises, a charge of ₹10,000 for Advance Kiosk and ₹5,000 for Basic Kiosk will be applicable.",
@@ -179,17 +179,16 @@ export function defaultContent(): QuotationContent {
               "Interaction with employees, facility management teams, and visitors for awareness activities",
               "Space for conducting awareness and engagement activities",
               "Display and broadcasting of awareness-related materials",
-              "Use of the Client’s logo, name, and branding for promotional and reporting purposes",
-              "Public communication of cigarette waste management progress via digital and media channels",
             ],
           },
-          "The Client shall provide storage space and electricity access if required during the service duration.",
           "The Client shall make 100% payment within the agreed timeline from the date of installation of services.",
         ]),
         h("RESPONSIBILITY"),
         p("The Client shall be responsible for any fire-related hazards arising from improper use of the disposal units."),
         h("OWNERSHIP"),
         p("This is a rental-based service, and all installed units and related infrastructure shall remain the property of the Service Provider."),
+        h("TERMINATION"),
+        p("The Client can terminate this Agreement in the event of non-performance or breach of services by the Service Provider, in which case the Service Provider shall be required to refund the amount received on a pro-rata basis for the remaining service duration, and in case of termination for any other reason, the Client shall provide prior written notice as mutually agreed between both parties."),
       ],
       showSignatures: true,
       providerFor: "For Buffindia Receptacles Private Limited",
@@ -326,12 +325,12 @@ export function isDefaultContent(c: QuotationContent | null): boolean {
 
 // ── Placeholders and **bold** ────────────────────────────────────────────
 
-export type Tokens = Record<"client" | "brand" | "trade" | "city" | "date" | "piNo", string>
+export type Tokens = Record<"client" | "brand" | "trade" | "city" | "date" | "piNo" | "duration", string>
 
-export const TOKEN_HELP = "{client} {brand} {trade} {city} {date} {piNo}"
+export const TOKEN_HELP = "{client} {brand} {trade} {city} {date} {piNo} {duration}"
 
 export function fillTokens(text: string, t: Tokens): string {
-  return text.replace(/\{(client|brand|trade|city|date|piNo)\}/g, (_, k: keyof Tokens) => t[k] ?? "")
+  return text.replace(/\{(client|brand|trade|city|date|piNo|duration)\}/g, (_, k: keyof Tokens) => t[k] ?? "")
 }
 
 /** Split "a **b** c" into runs; odd runs are bold. */

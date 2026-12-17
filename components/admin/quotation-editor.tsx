@@ -847,7 +847,7 @@ export function QuotationEditor({
             <Bold className="h-3 w-3" /> Bold
           </button>
           <span className="ml-1">Insert:</span>
-          {(["client", "brand", "trade", "city", "date", "piNo"] as const).map((t) => (
+          {(["client", "brand", "trade", "city", "date", "piNo", "duration"] as const).map((t) => (
             <button key={t} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insertText(() => `{${t}}`)}
               className="rounded border bg-background px-1.5 py-0.5 font-mono hover:text-foreground" title={`Filled in from the form`}>
               {`{${t}}`}

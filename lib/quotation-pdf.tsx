@@ -133,11 +133,11 @@ function Title({ title, sub }: { title: string; sub: string }) {
   )
 }
 
-function Num({ n, children }: { n: string; children: React.ReactNode }) {
+function Num({ n, children, lh }: { n: string; children: React.ReactNode; lh?: number }) {
   return (
     <View style={s.li} wrap={false}>
       <Text style={s.liNo}>{n}</Text>
-      <Text style={s.liTx}>{children}</Text>
+      <Text style={lh ? { ...s.liTx, lineHeight: lh } : s.liTx}>{children}</Text>
     </View>
   )
 }
@@ -156,7 +156,9 @@ function Rich({ text, ctx }: { text: string; ctx: Ctx }) {
   )
 }
 
-function Blocks({ blocks, ctx, cover = false }: { blocks: Block[]; ctx: Ctx; cover?: boolean }) {
+function Blocks({ blocks, ctx, cover = false, tight = false }: { blocks: Block[]; ctx: Ctx; cover?: boolean; tight?: boolean }) {
+  /** tight: slightly closer lines so the client page and its signatures fit on one page */
+  const lh = tight ? { lineHeight: 1.36 } : null
   return (
     <>
       {blocks.map((b, bi) => {
@@ -167,14 +169,14 @@ function Blocks({ blocks, ctx, cover = false }: { blocks: Block[]; ctx: Ctx; cov
             return cover ? (
               <Text key={bi} style={s.eyebrow} minPresenceAhead={40}>{fillTokens(b.text, ctx.t)}</Text>
             ) : (
-              <Text key={bi} style={{ ...s.secT, marginTop: bi === 0 ? 0 : 14 }} minPresenceAhead={next?.kind === "steps" ? 120 : 40}>
+              <Text key={bi} style={{ ...s.secT, marginTop: bi === 0 ? 0 : tight ? 10 : 14 }} minPresenceAhead={next?.kind === "steps" ? 120 : 40}>
                 {fillTokens(b.text, ctx.t)}
               </Text>
             )
           case "paragraph":
             if (!b.text.trim()) return null
             return (
-              <Text key={bi} style={cover ? s.p : { ...s.para, marginBottom: 4 }}>
+              <Text key={bi} style={cover ? s.p : { ...s.para, ...lh, marginBottom: 4 }}>
                 <Rich text={b.text} ctx={ctx} />
               </Text>
             )
@@ -183,11 +185,11 @@ function Blocks({ blocks, ctx, cover = false }: { blocks: Block[]; ctx: Ctx; cov
               <View key={bi}>
                 {b.items.map((it, i) => (
                   <View key={i}>
-                    <Num n={`${i + 1}.`}><Rich text={it.text} ctx={ctx} /></Num>
+                    <Num n={`${i + 1}.`} lh={tight ? 1.36 : undefined}><Rich text={it.text} ctx={ctx} /></Num>
                     {it.sub.map((sub, j) => (
                       <View key={j} style={s.subLi} wrap={false}>
                         <Text style={s.subNo}>{String.fromCharCode(97 + (j % 26))}.</Text>
-                        <Text style={s.liTx}><Rich text={sub} ctx={ctx} /></Text>
+                        <Text style={{ ...s.liTx, ...lh }}><Rich text={sub} ctx={ctx} /></Text>
                       </View>
                     ))}
                   </View>
@@ -634,12 +636,12 @@ function Invoice({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: Quota
 
 // ── 5. Scope, 6. Client responsibilities, extra pages ────────────────────
 
-function TextPageView({ pg, ctx, children }: { pg: TextPage; ctx: Ctx; children?: React.ReactNode }) {
+function TextPageView({ pg, ctx, children, tight = false }: { pg: TextPage; ctx: Ctx; children?: React.ReactNode; tight?: boolean }) {
   return (
     <Page size="A4" style={s.page}>
       <Frame>
         <Title title={fillTokens(pg.title, ctx.t)} sub={fillTokens(pg.subtitle, ctx.t)} />
-        <Blocks blocks={pg.blocks} ctx={ctx} />
+        <Blocks blocks={pg.blocks} ctx={ctx} tight={tight} />
         {children}
       </Frame>
     </Page>
@@ -655,9 +657,9 @@ function ClientPage({ c, ct, ctx }: { c: QuotationConfig; ct: QuotationContent; 
     </View>
   )
   return (
-    <TextPageView pg={cl} ctx={ctx}>
+    <TextPageView pg={cl} ctx={ctx} tight={cl.showSignatures}>
       {cl.showSignatures && (
-        <View wrap={false} style={{ flexDirection: "row", gap: 11, marginTop: 22 }}>
+        <View wrap={false} style={{ flexDirection: "row", gap: 11, marginTop: 14 }}>
           <View style={s.sigBox}>
             <Text style={{ ...T(8.8, NAVY, 700), marginBottom: 6 }}>{fillTokens(cl.providerFor, ctx.t)}</Text>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -692,6 +694,7 @@ export function quotationTokens(c: QuotationConfig): Tokens {
     city: c.city,
     date: formatDate(c.date),
     piNo: c.piNo,
+    duration: computeQuotation(c).durationLabel.toLowerCase(),
   }
 }
 

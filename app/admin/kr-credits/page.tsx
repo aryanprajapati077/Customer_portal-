@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Coins, Loader2, Lock, LockOpen, Plus, RefreshCw, Pencil } from "lucide-react"
+import { Coins, Download, Loader2, Lock, LockOpen, Plus, RefreshCw, Pencil } from "lucide-react"
 import {
   AdminListCard,
   AdminListRow,
@@ -46,6 +46,7 @@ export default function AdminKrCreditsPage() {
   const [sheetMode, setSheetMode] = useState<"add" | "set">("add")
   const [lockingId, setLockingId] = useState<string | null>(null)
   const [listFilter, setListFilter] = useState<"all" | "locked" | "unlocked">("all")
+  const [exporting, setExporting] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -136,6 +137,65 @@ export default function AdminKrCreditsPage() {
       }
     } finally {
       setLockingId(null)
+    }
+  }
+
+  const exportExcel = async () => {
+    setExporting(true)
+    try {
+      const { default: ExcelJS } = await import("exceljs")
+      const rows = [...filtered].sort((a, b) =>
+        a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: "base" }),
+      )
+      const wb = new ExcelJS.Workbook()
+      const sheet = wb.addWorksheet("KR Credits")
+      sheet.columns = [
+        { header: "S.No.", key: "sno", width: 7 },
+        { header: "Customer ID", key: "id", width: 14 },
+        { header: "Brand Name", key: "brand", width: 40 },
+        { header: "Trade Name", key: "trade", width: 40 },
+        { header: "Complimentary Amount (₹)", key: "amount", width: 26 },
+        { header: "Redemption", key: "status", width: 14 },
+        { header: "Email", key: "email", width: 34 },
+      ]
+      rows.forEach((r, i) =>
+        sheet.addRow({
+          sno: i + 1,
+          id: r.id,
+          brand: r.companyName || "",
+          trade: r.tradeName || "",
+          amount: Math.floor(Number(r.kraftrebornCredits) || 0),
+          status: r.krCreditsLocked ? "Locked" : "Unlocked",
+          email: r.email || "",
+        }),
+      )
+      const total = sheet.addRow({
+        brand: "Total",
+        amount: rows.reduce((s, r) => s + Math.floor(Number(r.kraftrebornCredits) || 0), 0),
+      })
+      total.font = { bold: true }
+      const head = sheet.getRow(1)
+      head.font = { bold: true, color: { argb: "FFFFFFFF" } }
+      head.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B7339" } }
+      head.alignment = { vertical: "middle" }
+      sheet.getColumn("amount").numFmt = "\"₹\"#,##0"
+      sheet.views = [{ state: "frozen", ySplit: 1 }]
+      sheet.autoFilter = { from: "A1", to: "G1" }
+
+      const buffer = await wb.xlsx.writeBuffer()
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `KR-Credits-${new Date().toISOString().slice(0, 10)}.xlsx`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Could not export Excel")
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -280,9 +340,24 @@ export default function AdminKrCreditsPage() {
         >
           Unlocked
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="ml-auto rounded-full"
+          disabled={exporting || loading || filtered.length === 0}
+          onClick={() => void exportExcel()}
+        >
+          {exporting ? (
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          Export Excel
+        </Button>
         <Link
           href="/admin/kr-credits/unlock-requests"
-          className="ml-auto inline-flex items-center rounded-full border border-[#ebe9e4] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1B7339] hover:bg-[#F7FBF7]"
+          className="inline-flex items-center rounded-full border border-[#ebe9e4] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1B7339] hover:bg-[#F7FBF7]"
         >
           KR Support / Unlock requests →
         </Link>

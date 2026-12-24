@@ -113,7 +113,7 @@ export function SaveToVaultDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="grid-cols-1 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Save PDF to client folder</DialogTitle>
           <DialogDescription>Saved. Also file the PDF in the Vault so the team can find it later?</DialogDescription>
@@ -155,8 +155,8 @@ export function SaveToVaultDialog({
                       )}
                     >
                       <span className="font-semibold text-green-800">{c.id}</span>
-                      <span className="flex-1 truncate">{c.companyName}</span>
-                      <span className="text-xs text-muted-foreground">{c.city}</span>
+                      <span className="min-w-0 flex-1 truncate">{c.companyName}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{c.city}</span>
                     </button>
                   ))
                 )}

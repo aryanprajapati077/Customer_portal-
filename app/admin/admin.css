@@ -650,6 +650,12 @@
   background: transparent;
 }
 
+/* Sticky headers must be opaque, or scrolled rows show through them */
+.admin-root table thead.sticky {
+  z-index: 10;
+  background: var(--a-surface);
+}
+
 .admin-root table th {
   font-size: 12px;
   font-weight: 600;

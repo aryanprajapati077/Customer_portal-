@@ -41,6 +41,8 @@ import { defaultContractRenewalDate } from "@/lib/admin-permissions"
 import {
   deriveServiceStatusFromContractEnd,
   isManualServiceStatus,
+  normalizeServiceStatus,
+  SERVICE_STATUS,
 } from "@/lib/service-status"
 import { cn } from "@/lib/utils"
 import {
@@ -181,7 +183,7 @@ function EditableCustomerSheet({
     noOfWallMountKiosk: String(customer.noOfWallMountKiosk ?? 0),
     email: customer.email || "",
     status: customer.status || "Active",
-    serviceStatus: customer.serviceStatus || "ACTIVE",
+    serviceStatus: normalizeServiceStatus(customer.serviceStatus),
     contractEndDate: toDateInput(customer.contractEndDate),
     kraftrebornCredits: String(
       customer.kraftrebornCredits != null ? Math.floor(customer.kraftrebornCredits) : 0,
@@ -227,7 +229,7 @@ function EditableCustomerSheet({
       noOfWallMountKiosk: String(customer.noOfWallMountKiosk ?? 0),
       email: customer.email || "",
       status: customer.status || "Active",
-      serviceStatus: customer.serviceStatus || "ACTIVE",
+      serviceStatus: normalizeServiceStatus(customer.serviceStatus),
       contractEndDate: toDateInput(customer.contractEndDate),
       kraftrebornCredits: String(
         customer.kraftrebornCredits != null ? Math.floor(customer.kraftrebornCredits) : 0,
@@ -709,11 +711,11 @@ function EditableCustomerSheet({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ACTIVE">Active</SelectItem>
-                <SelectItem value="RENEWAL_DUE">Renewal Due Soon</SelectItem>
-                <SelectItem value="PAUSED_RENEWAL">Paused – Renewal Pending</SelectItem>
-                <SelectItem value="PAUSED_PAYMENT">Paused – Payment Pending</SelectItem>
-                <SelectItem value="INACTIVE">Inactive / Service Ended</SelectItem>
+                {Object.entries(SERVICE_STATUS).map(([code, meta]) => (
+                  <SelectItem key={code} value={code}>
+                    {meta.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>,
           )}
@@ -1499,7 +1501,7 @@ export default function AdminCustomersPage() {
                         </Badge>
                         {selected.serviceStatus ? (
                           <Badge variant="outline" className="border-[#ebe9e4] bg-white">
-                            {selected.serviceStatus}
+                            {SERVICE_STATUS[normalizeServiceStatus(selected.serviceStatus)].label}
                           </Badge>
                         ) : null}
                       </div>

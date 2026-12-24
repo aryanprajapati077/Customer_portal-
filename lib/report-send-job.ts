@@ -5,6 +5,7 @@ import {
   getAlreadySentReportCustomerIds,
   getCollectionStatsByCustomer,
   getReportSendBlockReasonSync,
+  getServiceStatusBlockReason,
 } from "@/lib/report-eligibility"
 import { loadReportCustomer, sendEsgReportEmail, type ReportCustomerRow } from "@/lib/send-esg-report-email"
 import { logEmailDelivery } from "@/lib/email-delivery-log"
@@ -244,6 +245,9 @@ export async function processReportSendBatch(limit = BATCH_SIZE) {
       try {
         const row = await loadReportCustomer(item.customerId)
         if (!row) throw new Error("Customer not found")
+        // Client may have been paused after this job was queued.
+        const serviceBlock = getServiceStatusBlockReason(row.serviceStatus)
+        if (serviceBlock) throw new Error(serviceBlock)
         const to = await sendEsgReportEmail({ row, period, periodLabel })
         await sql`
           UPDATE "ReportSendItem"

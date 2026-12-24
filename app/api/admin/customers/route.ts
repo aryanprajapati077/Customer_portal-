@@ -13,7 +13,7 @@ import {
   defaultPocStatus,
   normalizeCollectionPocs,
 } from "@/lib/poc-config"
-import { resolveServiceStatusOnSave } from "@/lib/service-status"
+import { normalizeServiceStatus, resolveServiceStatusOnSave } from "@/lib/service-status"
 import { syncServiceStatusesFromContractDates } from "@/lib/service-renewal-reminders"
 
 async function ensureCustomerColumns() {
@@ -552,7 +552,7 @@ export async function PATCH(request: NextRequest) {
       const iso = parseOptionalIsoDate(body.contractEndDate ?? body.contractRenewalDate)
       updates.push(`"contractEndDate" = $${i++}`)
       values.push(iso)
-      // Date wins for ACTIVE / RENEWAL_DUE / PAUSED_RENEWAL; payment/inactive holds stay manual.
+      // Date wins for ACTIVE / RENEWAL_DUE / RENEWAL_PENDING; paused/payment/inactive holds stay manual.
       const resolved = resolveServiceStatusOnSave({
         contractEndDate: iso,
         requestedServiceStatus: body?.serviceStatus,
@@ -561,7 +561,7 @@ export async function PATCH(request: NextRequest) {
       values.push(resolved)
     } else if (body?.serviceStatus !== undefined) {
       updates.push(`"serviceStatus" = $${i++}`)
-      values.push(String(body.serviceStatus).toUpperCase())
+      values.push(normalizeServiceStatus(body.serviceStatus))
     }
     if (body?.clearLogo === true) {
       updates.push(`"logoUrl" = $${i++}`)

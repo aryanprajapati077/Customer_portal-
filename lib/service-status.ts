@@ -6,7 +6,8 @@ import {
 export type ServiceStatusCode =
   | "ACTIVE"
   | "RENEWAL_DUE"
-  | "PAUSED_RENEWAL"
+  | "RENEWAL_PENDING"
+  | "SERVICE_PAUSED"
   | "PAUSED_PAYMENT"
   | "INACTIVE"
 
@@ -32,10 +33,17 @@ export const SERVICE_STATUS: Record<
     action: "renew",
     actionLabel: "Renew Now",
   },
-  PAUSED_RENEWAL: {
-    label: "Paused – Renewal Pending",
+  RENEWAL_PENDING: {
+    label: "Renewal Pending",
     badgeClass: "bg-[#FFF3E0] text-[#EF6C00]",
     dotClass: "bg-[#EF6C00]",
+    action: "renew",
+    actionLabel: "Renew Now",
+  },
+  SERVICE_PAUSED: {
+    label: "Service Paused",
+    badgeClass: "bg-[#ECEFF1] text-[#455A64]",
+    dotClass: "bg-[#455A64]",
     action: "renew",
     actionLabel: "Renew Now",
   },
@@ -60,7 +68,14 @@ export function normalizeServiceStatus(raw?: string | null): ServiceStatusCode {
   if (v === "ACTIVE" || v === "RUNNING" || v === "SERVICES_ACTIVE") return "ACTIVE"
   if (v === "RENEWAL_DUE" || v === "RENEWAL_DUE_SOON" || v === "SERVICES_RENEWAL_UPCOMING")
     return "RENEWAL_DUE"
-  if (v === "PAUSED_RENEWAL" || v === "SERVICES_PAUSED_DUE_TO_NON_RENEWAL") return "PAUSED_RENEWAL"
+  // PAUSED_RENEWAL is the old auto-set code for an expired contract, now RENEWAL_PENDING.
+  if (
+    v === "RENEWAL_PENDING" ||
+    v === "PAUSED_RENEWAL" ||
+    v === "SERVICES_PAUSED_DUE_TO_NON_RENEWAL"
+  )
+    return "RENEWAL_PENDING"
+  if (v === "SERVICE_PAUSED" || v === "PAUSED") return "SERVICE_PAUSED"
   if (v === "PAUSED_PAYMENT" || v === "SERVICES_PAUSED_DUE_TO_PAYMENT_DUE") return "PAUSED_PAYMENT"
   if (v === "INACTIVE" || v === "STOPPED" || v === "SERVICES_STOPPED" || v === "ENDED")
     return "INACTIVE"
@@ -141,10 +156,11 @@ function escapeHtml(value: string) {
 export const DATE_DRIVEN_SERVICE_STATUSES = [
   "ACTIVE",
   "RENEWAL_DUE",
-  "PAUSED_RENEWAL",
+  "RENEWAL_PENDING",
 ] as const
 
-export const MANUAL_SERVICE_STATUSES = ["PAUSED_PAYMENT", "INACTIVE"] as const
+/** Set by an admin only; date sync never overrides these. Not eligible for reports or collections. */
+export const MANUAL_SERVICE_STATUSES = ["SERVICE_PAUSED", "PAUSED_PAYMENT", "INACTIVE"] as const
 
 const IST = "Asia/Kolkata"
 
@@ -187,12 +203,12 @@ function daysBetweenKeys(fromKey: string, toKey: string): number {
 export function deriveServiceStatusFromContractEnd(
   contractEnd: Date | string | null | undefined,
   asOf = new Date(),
-): "ACTIVE" | "RENEWAL_DUE" | "PAUSED_RENEWAL" {
+): "ACTIVE" | "RENEWAL_DUE" | "RENEWAL_PENDING" {
   const endKey = kolkataDateKey(contractEnd)
   if (!endKey) return "ACTIVE"
   const todayKey = kolkataTodayKey(asOf)
   const daysLeft = daysBetweenKeys(todayKey, endKey)
-  if (daysLeft < 0) return "PAUSED_RENEWAL"
+  if (daysLeft <= 0) return "RENEWAL_PENDING"
   if (daysLeft <= 30) return "RENEWAL_DUE"
   return "ACTIVE"
 }
@@ -204,7 +220,7 @@ export function isManualServiceStatus(status: string | null | undefined): boolea
 
 /**
  * Resolve service status when saving a customer.
- * Manual statuses (payment pause / inactive) win; otherwise date wins.
+ * Manual statuses (service paused / payment pause / inactive) win; otherwise date wins.
  */
 export function resolveServiceStatusOnSave(opts: {
   contractEndDate?: Date | string | null

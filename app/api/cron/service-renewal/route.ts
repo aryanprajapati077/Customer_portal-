@@ -3,7 +3,7 @@ import { runServiceRenewalReminders } from "@/lib/service-renewal-reminders"
 
 /**
  * Daily cron:
- * 1) Sync serviceStatus from contractEndDate (RENEWAL_DUE / PAUSED_RENEWAL)
+ * 1) Sync serviceStatus from contractEndDate (RENEWAL_DUE / RENEWAL_PENDING)
  * 2) Send service_renewal emails at 30 / 15 / 7 days before contractEndDate
  * Secured with CRON_SECRET (Vercel Cron sends Authorization: Bearer <CRON_SECRET>).
  */

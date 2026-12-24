@@ -51,7 +51,7 @@ model Customer {
   employeeCount Int?     @default(0)
   joinDate      DateTime @default(now())
   status        String   @default("Active")
-  /** Operational service lifecycle: ACTIVE | RENEWAL_DUE | PAUSED_RENEWAL | PAUSED_PAYMENT | INACTIVE */
+  /** Operational service lifecycle: ACTIVE | RENEWAL_DUE | RENEWAL_PENDING | SERVICE_PAUSED | PAUSED_PAYMENT | INACTIVE */
   serviceStatus   String    @default("ACTIVE")
   contractEndDate DateTime?
   disposalUnitInstalled Int @default(0)

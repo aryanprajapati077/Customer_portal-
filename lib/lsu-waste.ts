@@ -172,7 +172,7 @@ export async function getLsuWasteReport(fy: number): Promise<LsuWasteReport> {
     sql.query<{ lsuName: string | null; customers: string; kiosks: string }>(
       `SELECT "lsuName", COUNT(*) AS customers, COALESCE(SUM("noOfKiosk"), 0) AS kiosks
          FROM "Customer"
-        WHERE UPPER(COALESCE("serviceStatus", 'ACTIVE')) IN ('ACTIVE', 'RENEWAL_DUE')
+        WHERE UPPER(COALESCE("serviceStatus", 'ACTIVE')) IN ('ACTIVE', 'RENEWAL_DUE', 'RENEWAL_PENDING', 'PAUSED_RENEWAL')
         GROUP BY "lsuName"`,
     ),
     sql.query<{ lsuName: string | null; m: string; kg: string; cnt: string }>(

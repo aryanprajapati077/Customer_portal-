@@ -50,11 +50,11 @@ export async function customerMissingCompletedCollectionForMonth(
 
 export function getServiceStatusBlockReason(serviceStatus?: string | null): string | null {
   const code = normalizeServiceStatus(serviceStatus)
-  // Renewal Due Soon clients are still in service until the contract ends, so they keep getting
-  // the monthly collection report. Paused / inactive clients stay blocked.
-  if (code === "ACTIVE" || code === "RENEWAL_DUE") return null
+  // Renewal Due Soon / Renewal Pending clients stay in service until an admin pauses them, so they
+  // keep getting the monthly collection report. Paused / inactive clients are blocked.
+  if (code === "ACTIVE" || code === "RENEWAL_DUE" || code === "RENEWAL_PENDING") return null
   if (code === "INACTIVE") return "Inactive service"
-  if (code === "PAUSED_RENEWAL") return "Service paused – renewal pending"
+  if (code === "SERVICE_PAUSED") return "Service paused"
   if (code === "PAUSED_PAYMENT") return "Service paused – payment pending"
   return "Service not active"
 }

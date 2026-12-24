@@ -21,7 +21,7 @@ export const REPORT_REASON_FILTERS: { id: ReportReasonCategory | "all"; label: s
   { id: "email_bounce", label: "Email bounced" },
   { id: "email_failed", label: "Email failed" },
   { id: "collection_pending", label: "Collection pending / incomplete" },
-  { id: "service_blocked", label: "Service paused / renewal" },
+  { id: "service_blocked", label: "Service paused / inactive" },
   { id: "no_email", label: "No valid email" },
   { id: "other", label: "Other" },
 ]

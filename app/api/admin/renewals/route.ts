@@ -7,6 +7,7 @@ import { requireAdminSession } from "@/lib/admin-auth-server"
 import { hasAdminPermission } from "@/lib/admin-permissions"
 import { resolveRenewalRecipients } from "@/lib/report-recipients"
 import { ensureRenewalCtaPointsToPublicPage } from "@/lib/renewal-response"
+import { deriveServiceStatusFromContractEnd, normalizeServiceStatus } from "@/lib/service-status"
 import { syncServiceStatusesFromContractDates } from "@/lib/service-renewal-reminders"
 
 async function ensureCols() {
@@ -113,8 +114,8 @@ export async function GET(request: NextRequest) {
     for (const c of customers) {
       const row = buildRenewalRow(c, asOf)
       if (!row) continue
-      const flagged = ["RENEWAL_DUE", "PAUSED_RENEWAL", "PAUSED_PAYMENT"].includes(
-        String(c.serviceStatus || "").toUpperCase(),
+      const flagged = ["RENEWAL_DUE", "RENEWAL_PENDING", "SERVICE_PAUSED", "PAUSED_PAYMENT"].includes(
+        normalizeServiceStatus(c.serviceStatus),
       )
       if (row.isOverdue || flagged) {
         pending.push(row)
@@ -180,8 +181,8 @@ export async function POST(request: NextRequest) {
     for (const c of customers) {
       const row = buildRenewalRow(c, asOf)
       if (!row) continue
-      const flagged = ["RENEWAL_DUE", "PAUSED_RENEWAL", "PAUSED_PAYMENT"].includes(
-        String(c.serviceStatus || "").toUpperCase(),
+      const flagged = ["RENEWAL_DUE", "RENEWAL_PENDING", "SERVICE_PAUSED", "PAUSED_PAYMENT"].includes(
+        normalizeServiceStatus(c.serviceStatus),
       )
       if (ids.length) {
         targets.push({ ...c, renewal: row })
@@ -224,13 +225,10 @@ export async function POST(request: NextRequest) {
         if (row.renewal.daysLeft <= 30) {
           await sql`
             UPDATE "Customer"
-            SET "serviceStatus" = CASE
-                  WHEN ${row.renewal.daysLeft} < 0 THEN 'PAUSED_RENEWAL'
-                  ELSE 'RENEWAL_DUE'
-                END,
+            SET "serviceStatus" = ${deriveServiceStatusFromContractEnd(row.renewal.contractEndDate)},
                 "updatedAt" = CURRENT_TIMESTAMP
             WHERE id = ${row.id}
-              AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('PAUSED_PAYMENT', 'INACTIVE')
+              AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('SERVICE_PAUSED', 'PAUSED_PAYMENT', 'INACTIVE')
           `
         }
         sent++

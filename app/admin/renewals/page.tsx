@@ -1,5 +1,6 @@
 "use client"
 
+import { SERVICE_STATUS, normalizeServiceStatus } from "@/lib/service-status"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -288,7 +289,7 @@ export default function AdminRenewalsPage() {
                         {r.primaryPocEmail || r.email}
                       </td>
                       <td className="px-3 py-2">
-                        <Badge variant="outline">{r.serviceStatus || "ACTIVE"}</Badge>
+                        <Badge variant="outline">{SERVICE_STATUS[normalizeServiceStatus(r.serviceStatus)].label}</Badge>
                       </td>
                     </tr>
                   ))}

@@ -13,7 +13,7 @@ export type RenewalReminderResult = {
 }
 
 export type ServiceStatusSyncResult = {
-  pausedRenewal: number
+  renewalPending: number
   renewalDue: number
   restoredActive: number
 }
@@ -21,7 +21,8 @@ export type ServiceStatusSyncResult = {
 /**
  * Keep serviceStatus aligned with contractEndDate (Asia/Kolkata calendar).
  * Bidirectional — also restores ACTIVE when a renewal date is pushed forward.
- * Does not change PAUSED_PAYMENT / INACTIVE (manual holds).
+ * RENEWAL_DUE from 30 days before the renewal date, RENEWAL_PENDING from the date itself.
+ * Does not change SERVICE_PAUSED / PAUSED_PAYMENT / INACTIVE (manual holds).
  */
 export async function syncServiceStatusesFromContractDates(): Promise<ServiceStatusSyncResult> {
   await sql.query(`
@@ -31,16 +32,16 @@ export async function syncServiceStatusesFromContractDates(): Promise<ServiceSta
   `)
 
   // Calendar date in India; contractEndDate is stored as a date-at-midnight timestamp.
-  const paused = await sql`
+  const pending = await sql`
     UPDATE "Customer"
-    SET "serviceStatus" = 'PAUSED_RENEWAL',
+    SET "serviceStatus" = 'RENEWAL_PENDING',
         "updatedAt" = CURRENT_TIMESTAMP
     WHERE "contractEndDate" IS NOT NULL
       AND COALESCE("isGroup", false) = false
       AND status = 'Active'
-      AND ("contractEndDate")::date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-      AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('PAUSED_PAYMENT', 'INACTIVE')
-      AND COALESCE("serviceStatus", 'ACTIVE') IS DISTINCT FROM 'PAUSED_RENEWAL'
+      AND ("contractEndDate")::date <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+      AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('SERVICE_PAUSED', 'PAUSED_PAYMENT', 'INACTIVE')
+      AND COALESCE("serviceStatus", 'ACTIVE') IS DISTINCT FROM 'RENEWAL_PENDING'
     RETURNING id
   `
 
@@ -51,9 +52,9 @@ export async function syncServiceStatusesFromContractDates(): Promise<ServiceSta
     WHERE "contractEndDate" IS NOT NULL
       AND COALESCE("isGroup", false) = false
       AND status = 'Active'
-      AND ("contractEndDate")::date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+      AND ("contractEndDate")::date > (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
       AND ("contractEndDate")::date <= ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date + INTERVAL '30 days')
-      AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('PAUSED_PAYMENT', 'INACTIVE')
+      AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('SERVICE_PAUSED', 'PAUSED_PAYMENT', 'INACTIVE')
       AND COALESCE("serviceStatus", 'ACTIVE') IS DISTINCT FROM 'RENEWAL_DUE'
     RETURNING id
   `
@@ -66,13 +67,13 @@ export async function syncServiceStatusesFromContractDates(): Promise<ServiceSta
       AND COALESCE("isGroup", false) = false
       AND status = 'Active'
       AND ("contractEndDate")::date > ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date + INTERVAL '30 days')
-      AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('PAUSED_PAYMENT', 'INACTIVE')
+      AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('SERVICE_PAUSED', 'PAUSED_PAYMENT', 'INACTIVE')
       AND COALESCE("serviceStatus", 'ACTIVE') IS DISTINCT FROM 'ACTIVE'
     RETURNING id
   `
 
   return {
-    pausedRenewal: Array.isArray(paused) ? paused.length : 0,
+    renewalPending: Array.isArray(pending) ? pending.length : 0,
     renewalDue: Array.isArray(due) ? due.length : 0,
     restoredActive: Array.isArray(active) ? active.length : 0,
   }
@@ -96,9 +97,9 @@ export async function runServiceRenewalReminders(options?: {
   `)
   await ensureRenewalCtaPointsToPublicPage()
 
-  // Always sync statuses first so overdue clients pause even if email fails.
+  // Always sync statuses first so clients move to renewal pending even if email fails.
   const statusSync = dryRun
-    ? { pausedRenewal: 0, renewalDue: 0, restoredActive: 0 }
+    ? { renewalPending: 0, renewalDue: 0, restoredActive: 0 }
     : await syncServiceStatusesFromContractDates()
 
   const windows = [30, 15, 7]
@@ -150,8 +151,8 @@ export async function runServiceRenewalReminders(options?: {
           UPDATE "Customer"
           SET "serviceStatus" = 'RENEWAL_DUE', "updatedAt" = CURRENT_TIMESTAMP
           WHERE id = ${row.id}
-            AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('PAUSED_PAYMENT', 'INACTIVE')
-            AND ("contractEndDate")::date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+            AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('SERVICE_PAUSED', 'PAUSED_PAYMENT', 'INACTIVE')
+            AND ("contractEndDate")::date > (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
         `
       }
 

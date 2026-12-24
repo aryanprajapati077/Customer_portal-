@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
                  "noOfKiosk"
           FROM "Customer"
           WHERE COALESCE(status, 'Active') ILIKE 'active'
-            AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('INACTIVE')
+            AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('SERVICE_PAUSED', 'PAUSED_PAYMENT', 'INACTIVE')
             AND "lsuName" = ${lsu}
           ORDER BY id ASC
         `
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
                  "noOfKiosk"
           FROM "Customer"
           WHERE COALESCE(status, 'Active') ILIKE 'active'
-            AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('INACTIVE')
+            AND COALESCE("serviceStatus", 'ACTIVE') NOT IN ('SERVICE_PAUSED', 'PAUSED_PAYMENT', 'INACTIVE')
           ORDER BY id ASC
         `
 

@@ -278,7 +278,7 @@ export default function LsuWastePage() {
                       <th className="sticky left-0 z-10 bg-[#fafaf8] px-3 py-2 text-left font-medium">LSU</th>
                       {view === "collected" ? (
                         <>
-                          <th className="px-2 py-2 text-right font-medium" title="Active customers (Active / Renewal due)">Cust.</th>
+                          <th className="px-2 py-2 text-right font-medium" title="Active customers (Active / Renewal due / Renewal pending)">Cust.</th>
                           <th className="px-2 py-2 text-right font-medium" title="Kiosks at active customers">Kiosks</th>
                         </>
                       ) : (

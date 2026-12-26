@@ -4,6 +4,7 @@ import { sql } from "@/lib/db"
 import { computeKraftRebornImpact } from "@/lib/kraftreborn"
 import { generateKraftRebornCertificatePdf } from "@/lib/generate-kraftreborn-certificate-pdf"
 import { syncKraftRebornCertificate } from "@/lib/sync-certificates"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET(request: NextRequest) {
   try {
@@ -204,7 +205,7 @@ async function refundCreditsAfterCancel(orderId: string) {
   }).catch(() => {})
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const body = await request.json()
     const id = String(body?.id || "")
@@ -346,3 +347,5 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: message }, { status: 500 })
   }
 }
+
+export const PATCH = withAudit("orders", handlePATCH)

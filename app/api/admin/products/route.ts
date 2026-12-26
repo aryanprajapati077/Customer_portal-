@@ -8,6 +8,7 @@ import {
   parseProductColors,
   serializeProductColors,
 } from "@/lib/product-colors"
+import { withAudit } from "@/lib/audit-log"
 
 async function ensureProductExtraColumns() {
   await sql.query(`ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "availableColors" TEXT`)
@@ -178,7 +179,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const contentType = request.headers.get("content-type") || ""
 
@@ -236,7 +237,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   try {
     const contentType = request.headers.get("content-type") || ""
 
@@ -301,7 +302,7 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const id = request.nextUrl.searchParams.get("id")
     if (!id) return NextResponse.json({ success: false, error: "id required" }, { status: 400 })
@@ -313,3 +314,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("products", handlePOST)
+export const PUT = withAudit("products", handlePUT)
+export const DELETE = withAudit("products", handleDELETE)

@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { requireAdminSession } from "@/lib/admin-auth-server"
 import { hasAdminPermission } from "@/lib/admin-permissions"
 import { listEmailToggles, setEmailToggle, type EmailToggleId } from "@/lib/email-settings"
+import { withAudit } from "@/lib/audit-log"
 
 async function requireEmailSettingsAdmin(request: NextRequest) {
   const session = await requireAdminSession(request)
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const auth = await requireEmailSettingsAdmin(request)
   if (!auth.ok) return auth.response
 
@@ -48,3 +49,5 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const PATCH = withAudit("email-settings", handlePATCH)

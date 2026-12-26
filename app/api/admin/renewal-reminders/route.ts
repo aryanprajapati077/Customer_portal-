@@ -4,6 +4,7 @@ import {
   listUpcomingRenewals,
   runServiceRenewalReminders,
 } from "@/lib/service-renewal-reminders"
+import { withAudit } from "@/lib/audit-log"
 
 /**
  * Call from Admin → Email Templates, or schedule via cron with
@@ -23,7 +24,7 @@ async function authorize(request: NextRequest): Promise<boolean> {
   return headerSecret === cronSecret
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     if (!(await authorize(request))) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
@@ -51,3 +52,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("renewal-reminders", handlePOST)

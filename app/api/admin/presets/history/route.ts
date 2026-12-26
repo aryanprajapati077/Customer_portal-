@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { addHistory, approveHistory, deleteHistory, listHistory, HISTORY_DAYS, normalizeClientId } from "@/lib/sign-presets"
 import { toPortalMediaUrl } from "@/lib/media-url"
+import { withAudit } from "@/lib/audit-log"
 
 export const runtime = "nodejs"
 export const maxDuration = 120
@@ -20,7 +21,7 @@ export async function GET() {
 }
 
 /** Save a rendered 4K PNG. Pass clientId to approve it and file it under that client's R2 folder. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const form = await request.formData()
     const file = form.get("file")
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const body = await request.json()
     const id = String(body?.id || "")
@@ -56,7 +57,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const id = String(request.nextUrl.searchParams.get("id") || "")
     if (!id || !(await deleteHistory(id))) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 })
@@ -66,3 +67,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Could not delete" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("preset-history", handlePOST)
+export const PATCH = withAudit("preset-history", handlePATCH)
+export const DELETE = withAudit("preset-history", handleDELETE)

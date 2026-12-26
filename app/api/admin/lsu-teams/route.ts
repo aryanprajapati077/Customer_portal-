@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { sql } from "@/lib/db"
 import { randomBytes } from "crypto"
 import { LSU_TEAMS_FROM_SHEETS } from "@/lib/lsu-teams-from-sheets"
+import { withAudit } from "@/lib/audit-log"
 
 function generateId() {
   const timestamp = Date.now().toString(36)
@@ -126,7 +127,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureTable()
     const body = await request.json()
@@ -185,7 +186,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     await ensureTable()
     const body = await request.json()
@@ -251,7 +252,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     await ensureTable()
     const id = request.nextUrl.searchParams.get("id") || ""
@@ -265,3 +266,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("lsu-teams", handlePOST)
+export const PATCH = withAudit("lsu-teams", handlePATCH)
+export const DELETE = withAudit("lsu-teams", handleDELETE)

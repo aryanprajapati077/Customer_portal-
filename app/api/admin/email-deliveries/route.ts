@@ -5,6 +5,7 @@ import {
   resolveEmailDeliveryLog,
 } from "@/lib/email-delivery-log"
 import { sql } from "@/lib/db"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const body = await request.json()
     const id = String(body?.id || "")
@@ -48,3 +49,5 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const PATCH = withAudit("email-deliveries", handlePATCH)

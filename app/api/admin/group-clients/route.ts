@@ -14,6 +14,7 @@ import { resolveReportRecipients } from "@/lib/report-recipients"
 import { isEmailEnabled } from "@/lib/email-settings"
 import { saveBase64Image } from "@/lib/upload"
 import { toPortalMediaUrl } from "@/lib/media-url"
+import { withAudit } from "@/lib/audit-log"
 
 async function sendGroupWelcomeEmail(options: {
   to: string
@@ -135,7 +136,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureGroupColumns()
     await ensurePocColumns()
@@ -486,3 +487,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("group-clients", handlePOST)

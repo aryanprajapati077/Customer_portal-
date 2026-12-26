@@ -3,6 +3,7 @@ import { requireAdminSession } from "@/lib/admin-auth-server"
 import { hasAdminPermission } from "@/lib/admin-permissions"
 import { ensureRenewalResponseTable, type RenewalResponseRow } from "@/lib/renewal-response"
 import { sql } from "@/lib/db"
+import { withAudit } from "@/lib/audit-log"
 
 async function requireRenewalsAdmin(request: NextRequest) {
   const session = await requireAdminSession(request)
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const auth = await requireRenewalsAdmin(request)
     if (!auth.ok) return auth.response
@@ -113,3 +114,5 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const PATCH = withAudit("renewal-responses", handlePATCH)

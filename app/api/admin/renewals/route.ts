@@ -9,6 +9,7 @@ import { resolveRenewalRecipients } from "@/lib/report-recipients"
 import { ensureRenewalCtaPointsToPublicPage } from "@/lib/renewal-response"
 import { deriveServiceStatusFromContractEnd, normalizeServiceStatus } from "@/lib/service-status"
 import { syncServiceStatusesFromContractDates } from "@/lib/service-renewal-reminders"
+import { withAudit } from "@/lib/audit-log"
 
 async function ensureCols() {
   await sql.query(`
@@ -139,7 +140,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const auth = await requireRenewalsAdmin(request)
     if (!auth.ok) return auth.response
@@ -254,3 +255,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("renewals", handlePOST)

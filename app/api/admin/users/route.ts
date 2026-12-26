@@ -5,6 +5,7 @@ import { requireAdminSession } from "@/lib/admin-auth-server"
 import { requireSuperAdmin } from "@/lib/admin-auth"
 import { sql } from "@/lib/db"
 import { ALL_PERMISSION_KEYS, parsePermissions, type AdminPermissionKey } from "@/lib/admin-permissions"
+import { withAudit } from "@/lib/audit-log"
 
 async function ensurePermissionsCol() {
   await sql.query(`ALTER TABLE "AdminUser" ADD COLUMN IF NOT EXISTS "permissions" TEXT`)
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
   })
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = await requireAdminSession(request)
   if (!requireSuperAdmin(session)) {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 })
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const session = await requireAdminSession(request)
   if (!requireSuperAdmin(session)) {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 })
@@ -189,3 +190,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Failed to update admin" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("users", handlePOST)
+export const PATCH = withAudit("users", handlePATCH)

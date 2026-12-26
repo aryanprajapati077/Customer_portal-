@@ -5,6 +5,7 @@ import {
   ensureCollectionVerificationColumns,
   refreshCustomerWaste,
 } from "@/lib/collection-verification"
+import { withAudit } from "@/lib/audit-log"
 
 const SELECT = `
   SELECT c.id, c."customerId", c.date, c.weight, c.location, c.status, c.notes,
@@ -109,7 +110,7 @@ async function notifyCompleted(customerId: string, dateValue: string, weight: nu
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureCollectionVerificationColumns()
     const session = await requireAdminSession(request)
@@ -167,3 +168,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("reverify-collections", handlePOST)

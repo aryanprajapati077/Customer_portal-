@@ -5,6 +5,7 @@ import { hasAdminPermission } from "@/lib/admin-permissions"
 import { sql } from "@/lib/db"
 import { coerceContent } from "@/lib/quotation-content"
 import { ensureQuotationTemplateTable } from "@/lib/quotation-store"
+import { withAudit } from "@/lib/audit-log"
 
 async function auth(request: NextRequest) {
   const session = await requireAdminSession(request)
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
  * Create (no id) or update (id) a template.
  * Body: { id?, name?, content?, isDefault? } — on update, only the fields sent change.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   try {
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   try {
@@ -104,3 +105,6 @@ export async function DELETE(request: NextRequest) {
     return fail("Server error", 500)
   }
 }
+
+export const POST = withAudit("quotation-templates", handlePOST)
+export const DELETE = withAudit("quotation-templates", handleDELETE)

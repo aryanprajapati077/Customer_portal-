@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { sendNotificationEmail } from "@/lib/send-notification-email"
 import { sql } from "@/lib/db"
+import { withAudit } from "@/lib/audit-log"
 
 async function ensureSupportAttachmentColumn() {
   const g = globalThis as typeof globalThis & { __buffSupportAttach?: Promise<void> }
@@ -74,7 +75,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function PATCH(request: Request) {
+async function handlePATCH(request: Request) {
   try {
     const body = await request.json()
     const id = String(body.id || "")
@@ -116,3 +117,5 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Failed to update ticket" }, { status: 500 })
   }
 }
+
+export const PATCH = withAudit("support", handlePATCH)

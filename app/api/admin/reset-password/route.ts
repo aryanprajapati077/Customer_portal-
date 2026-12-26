@@ -1,8 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { hashPassword } from "@/lib/password"
+import { withAuthAudit } from "@/lib/audit-log"
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const { resetToken, password, email } = await request.json()
     const token = String(resetToken || "")
@@ -61,3 +62,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Reset failed" }, { status: 500 })
   }
 }
+
+export const POST = withAuthAudit("reset-password", handlePOST)

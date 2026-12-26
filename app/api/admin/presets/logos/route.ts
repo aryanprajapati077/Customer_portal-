@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createLogo, deleteLogo, listLogos } from "@/lib/sign-presets"
 import { toPortalMediaUrl } from "@/lib/media-url"
+import { withAudit } from "@/lib/audit-log"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -19,7 +20,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const form = await request.formData()
     const files = form.getAll("files").filter((item): item is File => item instanceof File && item.size > 0)
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const id = String(request.nextUrl.searchParams.get("id") || "")
     if (!id) return NextResponse.json({ success: false, error: "Logo id required" }, { status: 400 })
@@ -55,3 +56,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Could not delete logo" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("preset-logos", handlePOST)
+export const DELETE = withAudit("preset-logos", handleDELETE)

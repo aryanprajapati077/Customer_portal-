@@ -5,6 +5,7 @@ import { hasAdminPermission } from "@/lib/admin-permissions"
 import { sql } from "@/lib/db"
 import { QUOTATION_STATUSES, coerceQuotation, computeQuotation, quotationErrors, validateGstin } from "@/lib/quotation"
 import { ensureQuotationTable, nextPiNo, upsertClientFromConfig } from "@/lib/quotation-store"
+import { withAudit } from "@/lib/audit-log"
 
 async function auth(request: NextRequest) {
   const session = await requireAdminSession(request)
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** Create (no id) or update (id) a quotation. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   try {
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const body = await request.json().catch(() => ({}))
@@ -98,7 +99,7 @@ export async function PATCH(request: NextRequest) {
   return NextResponse.json({ success: true })
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const id = request.nextUrl.searchParams.get("id")
@@ -107,3 +108,7 @@ export async function DELETE(request: NextRequest) {
   await sql.query(`DELETE FROM "Quotation" WHERE "id"=$1`, [id])
   return NextResponse.json({ success: true })
 }
+
+export const POST = withAudit("quotations", handlePOST)
+export const PATCH = withAudit("quotations", handlePATCH)
+export const DELETE = withAudit("quotations", handleDELETE)

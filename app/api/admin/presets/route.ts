@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { createPreset, deletePreset, listPresets, updatePresetSlot } from "@/lib/sign-presets"
 import { toPortalMediaUrl } from "@/lib/media-url"
+import { withAudit } from "@/lib/audit-log"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const form = await request.formData()
     const file = form.get("file")
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const body = await request.json()
     const id = String(body?.id || "")
@@ -67,7 +68,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const id = String(request.nextUrl.searchParams.get("id") || "")
     if (!id) return NextResponse.json({ success: false, error: "Preset id required" }, { status: 400 })
@@ -79,3 +80,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Could not delete preset" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("presets", handlePOST)
+export const PATCH = withAudit("presets", handlePATCH)
+export const DELETE = withAudit("presets", handleDELETE)

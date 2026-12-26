@@ -10,8 +10,9 @@ import {
 import { findAdminByEmail } from "@/lib/admin-auth-server"
 import { prisma } from "@/lib/prisma"
 import { clientIpFromRequest, consumeRateLimit } from "@/lib/rate-limit"
+import { withAuthAudit } from "@/lib/audit-log"
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const { email, password, totpCode } = await request.json()
     const normalizedEmail = String(email || "")
@@ -89,3 +90,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAuthAudit("login", handlePOST)

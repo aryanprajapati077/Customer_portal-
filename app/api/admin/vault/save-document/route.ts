@@ -8,6 +8,7 @@ import { PreServiceDocument } from "@/lib/preservice-pdf"
 import { coerceQuotation, computeQuotation, quotationErrors } from "@/lib/quotation"
 import { QuotationDocument } from "@/lib/quotation-pdf"
 import { ONBOARDING_ID, cleanFolderName, customerExists, fyOf, listVaultCustomers, saveVaultFile } from "@/lib/vault"
+import { withAudit } from "@/lib/audit-log"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
  * { kind: "preservice" | "quotation", config, target: "customer" | "onboarding",
  *   customerId?, folder? (customer: vault folder, default Sales · onboarding: client name) }
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
@@ -100,3 +101,5 @@ export async function POST(request: NextRequest) {
     return fail(e instanceof Error && /not configured/i.test(e.message) ? e.message : "Could not save to the vault", 500)
   }
 }
+
+export const POST = withAudit("vault-document", handlePOST)

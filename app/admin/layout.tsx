@@ -41,6 +41,7 @@ import {
   Images,
   FileText,
   FolderLock,
+  History,
   type LucideIcon,
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
@@ -184,6 +185,7 @@ function pageTitleFromPath(pathname: string, items: NavItem[]): string {
   const match = items.find((item) => isActive(pathname, item.href))
   if (match) return match.label
   if (pathname.startsWith("/admin/users")) return "Admin Users"
+  if (pathname.startsWith("/admin/audit-log")) return "Audit Log"
   if (pathname.startsWith("/admin/security")) return "Authenticator"
   return "Admin"
 }
@@ -264,7 +266,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const systemItems: NavItem[] = [
       { href: "/admin/security", label: "Authenticator", icon: ShieldCheck },
       ...(admin?.role === "super_admin"
-        ? [{ href: "/admin/users", label: "Admin Users", icon: UserCog }]
+        ? [
+            { href: "/admin/users", label: "Admin Users", icon: UserCog },
+            { href: "/admin/audit-log", label: "Audit Log", icon: History },
+          ]
         : []),
     ]
 

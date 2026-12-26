@@ -5,6 +5,7 @@ import { generatePortalPassword, sendWelcomeEmail } from "@/lib/welcome-email"
 import { queueEmail } from "@/lib/email-queue"
 import { isEmailEnabled } from "@/lib/email-settings"
 import { resolveReportRecipients } from "@/lib/report-recipients"
+import { withAudit } from "@/lib/audit-log"
 
 async function ensureWelcomeColumn() {
   await sql.query(`
@@ -58,7 +59,7 @@ export async function GET() {
  *  - onlyPending?: boolean — default true (skip already-sent unless false / forceResend)
  *  - forceResend?: boolean — allow re-send (new temp password)
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureWelcomeColumn()
     const body = await request.json().catch(() => ({}))
@@ -225,3 +226,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("welcome-emails", handlePOST)

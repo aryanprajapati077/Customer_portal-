@@ -74,7 +74,8 @@ export function hasAdminPermission(
 export function permissionKeyForPath(pathname: string): AdminPermissionKey | "users" | null {
   if (pathname === "/admin" || pathname === "/admin/") return "overview"
   if (pathname.startsWith("/admin/security")) return null // all signed-in admins
-  if (pathname.startsWith("/admin/users")) return "users"
+  // Super admin only, like Admin Users ("users" is never granted to a normal admin).
+  if (pathname.startsWith("/admin/users") || pathname.startsWith("/admin/audit-log")) return "users"
   // Same access as Reports & Email — avoids hiding nav for admins with only "reports"
   if (pathname === "/admin/report-status" || pathname.startsWith("/admin/report-status/")) {
     return "reports"

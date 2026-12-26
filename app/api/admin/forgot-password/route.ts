@@ -3,8 +3,9 @@ import { prisma } from "@/lib/prisma"
 import { generateOtp, hashOtp } from "@/lib/auth-session"
 import { sendOtpEmail } from "@/lib/auth-email"
 import { ensureSuperAdmin } from "@/lib/admin-auth-server"
+import { withAuthAudit } from "@/lib/audit-log"
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureSuperAdmin()
 
@@ -56,3 +57,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Failed to send OTP" }, { status: 500 })
   }
 }
+
+export const POST = withAuthAudit("forgot-password", handlePOST)

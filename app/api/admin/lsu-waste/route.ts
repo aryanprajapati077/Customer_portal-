@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { requireAdminSession } from "@/lib/admin-auth-server"
 import { hasAdminPermission } from "@/lib/admin-permissions"
 import { createPickup, deletePickup, fyOf, getLsuWasteReport, lsuWasteExcel, parsePickup, updatePickup } from "@/lib/lsu-waste"
+import { withAudit } from "@/lib/audit-log"
 
 // Same access as Collections / LSU Assign (operations).
 async function auth(request: NextRequest) {
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   try {
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   try {
@@ -71,7 +72,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   try {
@@ -84,3 +85,7 @@ export async function DELETE(request: NextRequest) {
     return fail("Server error", 500)
   }
 }
+
+export const POST = withAudit("lsu-waste", handlePOST)
+export const PATCH = withAudit("lsu-waste", handlePATCH)
+export const DELETE = withAudit("lsu-waste", handleDELETE)

@@ -8,8 +8,9 @@ import {
 } from "@/lib/admin-auth"
 import { prisma } from "@/lib/prisma"
 import { clientIpFromRequest, consumeRateLimit } from "@/lib/rate-limit"
+import { withAuthAudit } from "@/lib/audit-log"
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const { totpCode } = await request.json()
     const code = String(totpCode || "").trim()
@@ -74,3 +75,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAuthAudit("2fa", handlePOST)

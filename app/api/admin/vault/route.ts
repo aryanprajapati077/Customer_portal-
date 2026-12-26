@@ -22,6 +22,7 @@ import {
   parseFy,
   saveVaultFile,
 } from "@/lib/vault"
+import { withAudit } from "@/lib/audit-log"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -76,7 +77,7 @@ const MAX_MB = Math.round(VAULT_MAX_BYTES / 1024 / 1024)
  * uploadId, part (0-based), parts (count), fileName, contentType and size (whole file);
  * the file is saved when its last piece arrives.
  */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const form = await request.formData().catch(() => null)
@@ -154,7 +155,7 @@ export async function POST(request: NextRequest) {
 }
 
 /** { action: "create-folder", customerId, fy, name } · { action: "move", id, folder, fy? } */
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
@@ -184,7 +185,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 /** ?id=… deletes a file · ?customerId=…&fy=…&folder=… deletes an empty custom folder. */
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const sp = request.nextUrl.searchParams
@@ -208,3 +209,7 @@ export async function DELETE(request: NextRequest) {
     return fail("Server error", 500)
   }
 }
+
+export const POST = withAudit("vault", handlePOST)
+export const PATCH = withAudit("vault", handlePATCH)
+export const DELETE = withAudit("vault", handleDELETE)

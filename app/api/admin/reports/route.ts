@@ -25,6 +25,7 @@ import {
   sendEsgReportEmail,
   type ReportCustomerRow,
 } from "@/lib/send-esg-report-email"
+import { withAudit } from "@/lib/audit-log"
 
 export const maxDuration = 300
 
@@ -136,7 +137,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const auth = await requireReportsAdmin(request)
     if (!auth.ok) return auth.response
@@ -344,7 +345,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const auth = await requireReportsAdmin(request)
     if (!auth.ok) return auth.response
@@ -369,3 +370,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("reports", handlePOST)
+export const DELETE = withAudit("reports", handleDELETE)

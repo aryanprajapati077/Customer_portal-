@@ -5,6 +5,7 @@ import {
   ensureCollectionVerificationColumns,
   refreshCustomerWaste,
 } from "@/lib/collection-verification"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET(request: NextRequest) {
   try {
@@ -85,7 +86,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureCollectionVerificationColumns()
     const body = await request.json()
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     await ensureCollectionVerificationColumns()
     const body = await request.json()
@@ -211,7 +212,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   try {
     const body = await request.json().catch(() => ({}))
     const id = String(body?.id || request.nextUrl.searchParams.get("id") || "").trim()
@@ -240,3 +241,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("collections", handlePOST)
+export const PATCH = withAudit("collections", handlePATCH)
+export const DELETE = withAudit("collections", handleDELETE)

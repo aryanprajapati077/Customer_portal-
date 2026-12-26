@@ -15,6 +15,7 @@ import {
 } from "@/lib/poc-config"
 import { normalizeServiceStatus, resolveServiceStatusOnSave } from "@/lib/service-status"
 import { syncServiceStatusesFromContractDates } from "@/lib/service-renewal-reminders"
+import { withAudit } from "@/lib/audit-log"
 
 async function ensureCustomerColumns() {
   // Run once per server process — avoid ALTER TABLE on every list request
@@ -226,7 +227,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     await ensureCustomerColumns()
     const body = await request.json()
@@ -476,7 +477,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     await ensureCustomerColumns()
     const body = await request.json()
@@ -821,3 +822,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("customers", handlePOST)
+export const PATCH = withAudit("customers", handlePATCH)

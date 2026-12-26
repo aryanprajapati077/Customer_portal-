@@ -5,6 +5,7 @@ import {
   emailSupporterFooterHtml,
   emailSupporterFooterText,
 } from "@/lib/email-supporter-footer"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET(request: NextRequest) {
   try {
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const body = await request.json()
     const customerId = String(body?.customerId || "")
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   try {
     const body = await request.json()
     const id = String(body?.id || "")
@@ -105,3 +106,5 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+export const POST = withAudit("notifications", handlePOST)
+export const PATCH = withAudit("notifications", handlePATCH)

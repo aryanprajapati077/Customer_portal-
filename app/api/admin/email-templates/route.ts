@@ -14,6 +14,7 @@ import {
 import { getEsgEmailCopy, saveEsgEmailCopy } from "@/lib/email-template-store"
 import { DEFAULT_ESG_EMAIL_COPY, type EsgEmailCopy } from "@/lib/email-templates"
 import { SITE_URL } from "@/lib/site-config"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET(request: NextRequest) {
   try {
@@ -134,7 +135,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
+async function handlePUT(request: NextRequest) {
   try {
     const body = await request.json()
     const id = String(body?.id || body?.templateId || "")
@@ -173,3 +174,5 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const PUT = withAudit("email-templates", handlePUT)

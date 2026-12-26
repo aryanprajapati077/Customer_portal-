@@ -6,6 +6,7 @@ import {
   emailSupporterFooterText,
 } from "@/lib/email-supporter-footer"
 import { ensureEmailDeliveryLogTable, logEmailDelivery } from "@/lib/email-delivery-log"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET() {
   try {
@@ -24,7 +25,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const body = await request.json()
     const subject = String(body?.subject || "").trim()
@@ -127,3 +128,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("newsletter", handlePOST)

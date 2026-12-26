@@ -3,6 +3,7 @@ import { requireAdminSession } from "@/lib/admin-auth-server"
 import { hasAdminPermission } from "@/lib/admin-permissions"
 import { sql } from "@/lib/db"
 import { ensureServiceAmountColumns, getCustomerProfile } from "@/lib/customer-profile"
+import { withAudit } from "@/lib/audit-log"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest, { params }: Ctx) {
 }
 
 /** Update the sales fields shown on the profile: service amount and its note. */
-export async function PATCH(request: NextRequest, { params }: Ctx) {
+async function handlePATCH(request: NextRequest, { params }: Ctx) {
   const a = await auth(request)
   if (a.res) return a.res
   const { id } = await params
@@ -61,3 +62,5 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     return fail("Server error", 500)
   }
 }
+
+export const PATCH = withAudit("customer-profile", handlePATCH)

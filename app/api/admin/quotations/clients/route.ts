@@ -4,6 +4,7 @@ import { hasAdminPermission } from "@/lib/admin-permissions"
 import { sql } from "@/lib/db"
 import { coerceQuotation, validateGstin } from "@/lib/quotation"
 import { ensureQuotationClientTable, upsertClientFromConfig } from "@/lib/quotation-store"
+import { withAudit } from "@/lib/audit-log"
 
 async function auth(request: NextRequest) {
   const session = await requireAdminSession(request)
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
 }
 
 /** Save a client explicitly. GSTIN is the unique key. */
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   try {
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const a = await auth(request)
   if (a.res) return a.res
   const id = request.nextUrl.searchParams.get("id")
@@ -62,3 +63,6 @@ export async function DELETE(request: NextRequest) {
   await sql.query(`DELETE FROM "QuotationClient" WHERE "id"=$1`, [id])
   return NextResponse.json({ success: true })
 }
+
+export const POST = withAudit("quotation-clients", handlePOST)
+export const DELETE = withAudit("quotation-clients", handleDELETE)

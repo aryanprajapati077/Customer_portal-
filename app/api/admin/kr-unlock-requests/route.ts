@@ -7,6 +7,7 @@ import {
   KR_UNLOCK_CATEGORY,
 } from "@/lib/kr-credits-lock"
 import { sendNotificationEmail } from "@/lib/send-notification-email"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET(request: NextRequest) {
   try {
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   try {
     const session = await requireAdminSession(request)
     await ensureKrCreditsLockColumns()
@@ -142,3 +143,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("kr-unlock", handlePOST)

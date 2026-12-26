@@ -8,6 +8,7 @@ import { sql } from "@/lib/db"
 import { prisma } from "@/lib/prisma"
 import { requireAdminSession } from "@/lib/admin-auth-server"
 import { hasAdminPermission } from "@/lib/admin-permissions"
+import { withAudit } from "@/lib/audit-log"
 
 async function requireCertificatesAdmin(request: NextRequest) {
   const session = await requireAdminSession(request)
@@ -94,7 +95,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const auth = await requireCertificatesAdmin(request)
   if (!auth.ok) return auth.response
 
@@ -176,3 +177,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withAudit("certificates", handlePOST)

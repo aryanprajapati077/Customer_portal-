@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireAdminSession } from "@/lib/admin-auth-server"
 import { generateTotpSecret, getTotpUri, totpQrDataUrl, verifyTotp, formatTotpSecretForDisplay } from "@/lib/admin-totp"
+import { withAudit } from "@/lib/audit-log"
 
 export async function GET(request: NextRequest) {
   const session = await requireAdminSession(request)
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
   )
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const session = await requireAdminSession(request)
   if (!session) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
@@ -98,3 +99,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+export const POST = withAudit("authenticator", handlePOST)

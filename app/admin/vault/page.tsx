@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/select"
 import { AdminPageHeader, AdminSearchInput } from "@/components/admin/admin-list-card"
 import { AdminEmptyState, AdminRefreshButton } from "@/components/admin/admin-ui"
+import { getVaultJson } from "@/lib/vault-fetch"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_ID, ONBOARDING_LABEL } from "@/lib/vault-onboarding"
 
@@ -111,19 +112,22 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const latest = useRef(0)
+
   const load = useCallback(async (query: string) => {
+    // Ignore answers to an older search that arrive late.
+    const seq = ++latest.current
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/admin/vault?q=${encodeURIComponent(query)}`, { cache: "no-store" })
-      const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not load vault")
+      const data = await getVaultJson(`/api/admin/vault?q=${encodeURIComponent(query)}`)
+      if (seq !== latest.current) return
       setRows(data.customers)
       setOnboarding(data.onboarding ?? null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load vault")
+      if (seq === latest.current) setError(e instanceof Error ? e.message : "Could not load vault")
     } finally {
-      setLoading(false)
+      if (seq === latest.current) setLoading(false)
     }
   }, [])
 
@@ -144,7 +148,11 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
         actions={<AdminRefreshButton loading={loading} onClick={() => load(q)} />}
       />
       {error ? (
-        <AdminEmptyState title="Vault unavailable" description={error} />
+        <AdminEmptyState
+          title="Vault unavailable"
+          description={error}
+          action={<Button variant="outline" onClick={() => load(q)}>Try again</Button>}
+        />
       ) : loading && !rows.length ? (
         <div className="flex justify-center py-20 text-[#86868b]">
           <Loader2 className="h-5 w-5 animate-spin" />
@@ -247,18 +255,16 @@ function CustomerVault({
     setLoading(true)
     setError(null)
     try {
-      const [vaultRes, listRes] = await Promise.all([
-        fetch(`/api/admin/vault?customerId=${encodeURIComponent(customerId)}`, { cache: "no-store" }),
-        fetch(`/api/admin/vault?q=${encodeURIComponent(customerId)}`, { cache: "no-store" }),
+      const [data, list] = await Promise.all([
+        getVaultJson(`/api/admin/vault?customerId=${encodeURIComponent(customerId)}`),
+        // Only supplies the customer's name; the files still open without it.
+        getVaultJson(`/api/admin/vault?q=${encodeURIComponent(customerId)}`).catch(() => null),
       ])
-      const data = await vaultRes.json()
-      if (!vaultRes.ok || !data.success) throw new Error(data.error || "Could not load vault")
       setYears(data.years)
       setFolders(data.folders)
       setFiles(data.files)
       setMaxBytes(data.maxBytes)
       if (data.chunkBytes) setChunkBytes(data.chunkBytes)
-      const list = await listRes.json().catch(() => null)
       setCustomer((list?.customers as VaultCustomer[] | undefined)?.find((c) => c.id === customerId) ?? null)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load vault")
@@ -461,7 +467,11 @@ function CustomerVault({
       ) : null}
 
       {error ? (
-        <AdminEmptyState title="Vault unavailable" description={error} />
+        <AdminEmptyState
+          title="Vault unavailable"
+          description={error}
+          action={<Button variant="outline" onClick={() => load()}>Try again</Button>}
+        />
       ) : loading && !years.length ? (
         <div className="flex justify-center py-20 text-[#86868b]">
           <Loader2 className="h-5 w-5 animate-spin" />

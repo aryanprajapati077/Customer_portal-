@@ -110,6 +110,16 @@ export async function ensureVaultTables() {
   const g = globalThis as typeof globalThis & { __buffVaultTables?: Promise<void> }
   if (!g.__buffVaultTables) {
     g.__buffVaultTables = (async () => {
+      // Already set up: skip the ALTERs below. They lock the tables, so running them on every
+      // server start could block or deadlock with other vault requests.
+      const ready = await sql.query<{ ok: boolean }>(`
+        SELECT to_regclass('"VaultFile"') IS NOT NULL
+           AND to_regclass('"VaultFolder_customer_fy_name_key"') IS NOT NULL
+           AND EXISTS (
+             SELECT 1 FROM information_schema.columns
+              WHERE table_schema = current_schema() AND table_name = 'VaultFile' AND column_name = 'fy'
+           ) AS ok`)
+      if (ready[0]?.ok) return
       await sql.query(`
         CREATE TABLE IF NOT EXISTS "VaultFile" (
           "id" TEXT PRIMARY KEY,

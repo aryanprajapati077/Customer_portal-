@@ -17,6 +17,11 @@ function getPool(): Pool {
       idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 10_000,
     })
+    // The database closes idle connections. Without a listener that error is uncaught and takes
+    // down the whole server process, failing every request in flight; the pool reconnects itself.
+    globalThis.pgPool.on("error", (err) => {
+      console.warn("Idle database connection closed:", err.message)
+    })
   }
   return globalThis.pgPool
 }

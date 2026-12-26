@@ -37,10 +37,10 @@ async function auth(request: NextRequest) {
 
 /** ?customerId=… → that customer's years, folders and files; otherwise the customer list with file counts. */
 export async function GET(request: NextRequest) {
-  const a = await auth(request)
-  if (a.res) return a.res
   const sp = request.nextUrl.searchParams
   try {
+    const a = await auth(request)
+    if (a.res) return a.res
     const customerId = sp.get("customerId")
     if (customerId) {
       if (!(await customerExists(customerId))) return fail("Customer not found", 404)

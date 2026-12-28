@@ -19,6 +19,7 @@ import { MetricCard } from "@/components/portal/metric-card"
 import { usePortalData } from "@/hooks/use-portal-data"
 import { DownloadImpactReport } from "@/components/portal/download-impact-report"
 import { formatKg, formatPortalDate } from "@/lib/portal-metrics"
+import { parsePeriodToMonthKey } from "@/lib/report-periods"
 import { kioskTypeLabel } from "@/lib/customer-fields"
 import {
   DropdownMenu,
@@ -149,7 +150,7 @@ export default function CollectionsPage() {
         <div className="portal-card overflow-hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#EFEFEF]">
             {[
-              { icon: Trash2, label: "No. of Kiosks Installed", value: String(kiosks || "—") },
+              { icon: Trash2, label: "No. of Kiosks Installed", value: String(kiosks || "—"), large: true },
               {
                 icon: Trash2,
                 label: "Type of Kiosks Installed",
@@ -167,7 +168,15 @@ export default function CollectionsPage() {
                   <item.icon className="w-4 h-4 text-[#1B7339]" strokeWidth={1.75} />
                   <p className="text-[11px] text-[#7A7A7A]">{item.label}</p>
                 </div>
-                <p className="text-[14.5px] font-semibold text-[#1A1A1A] leading-snug">{item.value}</p>
+                <p
+                  className={
+                    "large" in item && item.large
+                      ? "text-[26px] font-bold text-[#1A1A1A] leading-none"
+                      : "text-[14.5px] font-semibold text-[#1A1A1A] leading-snug"
+                  }
+                >
+                  {item.value}
+                </p>
               </div>
             ))}
             <div className="p-4">
@@ -271,7 +280,12 @@ export default function CollectionsPage() {
                         {formatKg(Number(c.weight) || 0)}
                       </td>
                       <td className="px-5 py-3.5">
-                        <DownloadImpactReport customerId={customer?.id} isGroup={Boolean(customer?.isGroup)} locationId={selectedLocationId}>
+                        <DownloadImpactReport
+                          customerId={customer?.id}
+                          isGroup={Boolean(customer?.isGroup)}
+                          locationId={selectedLocationId}
+                          period={parsePeriodToMonthKey(null, c.date) ?? undefined}
+                        >
                           <button type="button" className="portal-btn-outline-green">
                             <Download className="w-4 h-4" />
                             Download Report

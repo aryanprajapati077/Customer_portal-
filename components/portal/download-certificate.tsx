@@ -4,7 +4,6 @@ import { useState } from "react"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -144,13 +143,9 @@ export function DownloadCertificate({
       <DialogTrigger asChild disabled={!customerId}>
         {children}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Generate Certificate</DialogTitle>
-          <DialogDescription>
-            Uses your saved customer logo and profile details. Download the PDF or email it with a
-            branded template.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
@@ -194,12 +189,6 @@ export function DownloadCertificate({
               />
             </button>
           ))}
-        </div>
-
-        <div className="rounded-xl border border-[#E5E5E5] bg-[#F8FBF8] p-3">
-          <p className="text-[12px] leading-relaxed text-[#4A4A4A]">
-            Logo and organization details come from your customer profile — no separate upload needed.
-          </p>
         </div>
 
         {message && (

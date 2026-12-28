@@ -127,6 +127,18 @@ export function resolveReportDateWindow(options: {
     }
   }
 
+  // Portal row download: installation → end of the chosen month.
+  if (range === "installation" && options.period && /^\d{4}-\d{2}$/.test(options.period)) {
+    const [py, pm] = options.period.split("-").map(Number)
+    // Short month: the PDF's narrow period card hyphenates longer names.
+    const month = new Date(py, pm - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" })
+    return {
+      endDate: endOfMonth(py, pm - 1),
+      period: options.period,
+      label: `Installation to ${month}`,
+    }
+  }
+
   return {
     endDate: endOfDay(now),
     label: "Installation till date",

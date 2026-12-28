@@ -18,6 +18,7 @@ import { usePortalData } from "@/hooks/use-portal-data"
 import { DownloadImpactReport } from "@/components/portal/download-impact-report"
 import { CertificateDownloadButton, DownloadCertificate } from "@/components/portal/download-certificate"
 import { formatPortalDate } from "@/lib/portal-metrics"
+import { parsePeriodToMonthKey } from "@/lib/report-periods"
 import { cn } from "@/lib/utils"
 import type { ReportRangeKey } from "@/lib/report-date-range"
 
@@ -227,7 +228,12 @@ export default function ReportsPage() {
                             Download
                           </button>
                         ) : (
-                          <DownloadImpactReport customerId={customer?.id} isGroup={Boolean(customer?.isGroup)} locationId={selectedLocationId}>
+                          <DownloadImpactReport
+                            customerId={customer?.id}
+                            isGroup={Boolean(customer?.isGroup)}
+                            locationId={selectedLocationId}
+                            period={parsePeriodToMonthKey(r.period, r.date) ?? undefined}
+                          >
                             <button
                               type="button"
                               className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-[#2E7D32] text-[#2E7D32] text-[13px] font-semibold hover:bg-[#E8F5E9]"

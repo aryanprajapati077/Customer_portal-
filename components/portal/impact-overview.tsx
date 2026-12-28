@@ -108,7 +108,7 @@ export function ImpactOverview({
         </div>
 
         <div className="portal-card p-5">
-          <h3 className="text-[15px] font-semibold text-[#1A1A1A] mb-4">Yearly Progress</h3>
+          <h3 className="text-[15px] font-semibold text-[#1A1A1A] mb-4">Yearly Estimated Progress</h3>
           <div className="flex items-center gap-5">
             <div className="relative w-[130px] h-[130px] shrink-0">
               <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">

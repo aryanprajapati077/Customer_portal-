@@ -29,6 +29,7 @@ import {
   formatKg,
   formatWaterL,
 } from "@/lib/portal-metrics"
+import { parsePeriodToMonthKey } from "@/lib/report-periods"
 import { SERVICE_STATUS, normalizeServiceStatus } from "@/lib/service-status"
 
 export default function DashboardPage() {
@@ -45,17 +46,13 @@ export default function DashboardPage() {
   const { credits: liveCredits } = useLiveKrCredits(selectedLocationId)
 
   const latestReport = reports[0]
-  // Greet with the client (brand) name set in admin; fall back to the POC first name.
-  const name =
-    customer?.companyName?.trim() || firstName(customer?.contactPerson || customer?.primaryPocName)
+  const name = firstName(customer?.contactPerson || customer?.primaryPocName)
   const waterLakh = Math.max(1, Math.round(metrics.waterProtectedL / 100000))
   const period = reportPeriodFromDate(latestReport?.date || latestReport?.period || null)
   const reportTitle =
     latestReport?.name || `Monthly ESG Impact Report – ${period.monthLabel} ${period.year}`
   const reportDateLine = period.dateLabel
-  const reportPeriodKey =
-    latestReport?.period ||
-    `${period.year}-${String(new Date(latestReport?.date || Date.now()).getMonth() + 1).padStart(2, "0")}`
+  const reportPeriodKey = parsePeriodToMonthKey(latestReport?.period, latestReport?.date || new Date()) ?? undefined
   const statusCode = normalizeServiceStatus(
     (customer as { serviceStatus?: string } | null)?.serviceStatus || customer?.status,
   )

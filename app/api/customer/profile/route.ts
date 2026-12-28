@@ -76,3 +76,38 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
   }
 }
+
+/** Client edits their own contact name and phone. Email is the login ID, so only admin changes it. */
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await requireCustomerSession()
+    if (!session.ok) return session.response
+
+    const body = await request.json().catch(() => null)
+    const name = String(body?.name ?? "").trim()
+    const phone = String(body?.phone ?? "").trim()
+    if (!name || name.length > 100) {
+      return NextResponse.json({ success: false, error: "Enter a name (max 100 characters)" }, { status: 400 })
+    }
+    if (!/^[0-9+()\-\s,/]{7,40}$/.test(phone)) {
+      return NextResponse.json({ success: false, error: "Enter a valid phone number" }, { status: 400 })
+    }
+
+    // Admin reads the primaryPoc* columns and the portal reads the others; keep both in step.
+    const rows = await sql`
+      UPDATE "Customer"
+      SET "contactPerson" = ${name}, "primaryPocName" = ${name},
+          phone = ${phone}, "primaryPocNumber" = ${phone},
+          "updatedAt" = CURRENT_TIMESTAMP
+      WHERE id = ${session.customerId}
+      RETURNING id
+    `
+    if (!rows[0]) {
+      return NextResponse.json({ success: false, error: "Customer not found" }, { status: 404 })
+    }
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error("Error updating customer profile:", error)
+    return NextResponse.json({ success: false, error: "Server error" }, { status: 500 })
+  }
+}

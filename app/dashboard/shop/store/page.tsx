@@ -113,7 +113,7 @@ export default function KraftStorePage() {
               <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#1B7339]/85">
                 KraftReborn · Shop
               </p>
-              <h1 className="mt-3 font-[family-name:var(--font-display)] text-[clamp(2rem,4vw,3.1rem)] leading-[1.08] tracking-tight text-[#141414]">
+              <h1 className="mt-3 text-[clamp(2rem,4vw,3.1rem)] leading-[1.15] font-bold text-[#141414]">
                 Redeem your
                 <br />
                 <em className="italic text-[#1B7339]">rupee amount.</em>
@@ -153,7 +153,7 @@ export default function KraftStorePage() {
               <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#8A8A8A]">
                 Collection
               </p>
-              <h2 className="mt-1 font-[family-name:var(--font-display)] text-[1.65rem] tracking-tight text-[#141414]">
+              <h2 className="mt-1 text-[1.65rem] font-bold text-[#141414]">
                 Shop the line
               </h2>
             </div>
@@ -247,7 +247,7 @@ export default function KraftStorePage() {
                   </div>
                   <div className="flex flex-1 flex-col p-3.5 sm:p-4">
                     <Link href={`/dashboard/shop/${product.id}`}>
-                      <h3 className="font-[family-name:var(--font-display)] text-[15px] leading-snug tracking-tight text-[#141414] line-clamp-2 group-hover:text-[#1B7339]">
+                      <h3 className="text-[15px] font-semibold leading-snug text-[#141414] line-clamp-2 group-hover:text-[#1B7339]">
                         {product.name}
                       </h3>
                     </Link>

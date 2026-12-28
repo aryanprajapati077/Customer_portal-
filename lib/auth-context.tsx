@@ -17,7 +17,6 @@ export interface Customer {
   pendingCollection: number
   certificatesEarned: number
   joinDate: string
-  lastCollection: string
   status: string
   co2Saved: number
   kraftrebornCredits?: number

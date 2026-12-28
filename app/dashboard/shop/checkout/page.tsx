@@ -231,7 +231,7 @@ export default function CheckoutPage() {
         <div className="space-y-6">
           <Card className="border-stone-200/60 bg-white/80 rounded-2xl shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg font-serif">Delivery details</CardTitle>
+              <CardTitle className="text-lg">Delivery details</CardTitle>
               <CardDescription>Ship to your registered company address</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -275,7 +275,7 @@ export default function CheckoutPage() {
                       <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#B8860B]">
                         Branding upgrade
                       </p>
-                      <h2 className="mt-0.5 font-[family-name:var(--font-display)] text-[1.15rem] font-bold text-[#141414]">
+                      <h2 className="mt-0.5 text-[1.15rem] font-bold text-[#141414]">
                         Custom logo on product
                       </h2>
                       <p className="mt-1 text-[13px] leading-relaxed text-[#6B6B6B]">
@@ -411,7 +411,7 @@ export default function CheckoutPage() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1B7339]/80">
                     Payment method
                   </p>
-                  <h2 className="mt-0.5 font-[family-name:var(--font-display)] text-[1.15rem] font-bold text-[#141414]">
+                  <h2 className="mt-0.5 text-[1.15rem] font-bold text-[#141414]">
                     Pay with Rupee Amount
                   </h2>
                 </div>
@@ -512,7 +512,7 @@ export default function CheckoutPage() {
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#1B7339]/75">
                 Your order
               </p>
-              <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-bold text-[#141414]">
+              <h2 className="mt-1 text-xl font-bold text-[#141414]">
                 Order summary
               </h2>
             </div>

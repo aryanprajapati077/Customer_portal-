@@ -7,6 +7,7 @@ import {
   parseCustomerIdNumber,
 } from "@/lib/india-locations"
 import { generatePortalPassword } from "@/lib/welcome-email"
+import { isCustomerIndustry } from "@/lib/customer-fields"
 import { saveBase64Image } from "@/lib/upload"
 import {
   defaultEmailEnabled,
@@ -199,7 +200,7 @@ export async function GET(request: NextRequest) {
 
     const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""
     const query = `
-      SELECT id, email, "companyName", "tradeName", city, state, gstin, "logoUrl",
+      SELECT id, email, "companyName", "tradeName", industry, city, state, gstin, "logoUrl",
              latitude, longitude,
              "lsuName", "lsuTechnicianName", "operationsIncharge",
              "contactPerson", phone, address, status,
@@ -234,6 +235,7 @@ async function handlePOST(request: NextRequest) {
 
     const brandName = String(body.brandName || body.companyName || "").trim()
     const tradeName = String(body.tradeName || "").trim()
+    const industry = String(body.industry || "").trim()
     const city = String(body.city || "").trim()
     const state = String(body.state || "").trim()
     const lsuName = String(body.lsuName || "").trim()
@@ -317,6 +319,10 @@ async function handlePOST(request: NextRequest) {
       )
     }
 
+    if (industry && !isCustomerIndustry(industry)) {
+      return NextResponse.json({ success: false, error: "Invalid industry" }, { status: 400 })
+    }
+
     const serviceStartDate = new Date(serviceStartDateRaw)
     if (Number.isNaN(serviceStartDate.getTime())) {
       return NextResponse.json(
@@ -392,7 +398,7 @@ async function handlePOST(request: NextRequest) {
 
     const rows = await sql`
       INSERT INTO "Customer" (
-        id, email, password, "companyName", "tradeName", city, state, gstin, "logoUrl",
+        id, email, password, "companyName", "tradeName", industry, city, state, gstin, "logoUrl",
         latitude, longitude,
         "lsuName", "lsuTechnicianName", "operationsIncharge",
         "primaryPocName", "primaryPocEmail", "primaryPocNumber", "primaryPocDesignation",
@@ -408,6 +414,7 @@ async function handlePOST(request: NextRequest) {
         ${passwordHash},
         ${brandName},
         ${tradeName},
+        ${industry || null},
         ${city},
         ${state},
         ${gstin || null},
@@ -443,7 +450,7 @@ async function handlePOST(request: NextRequest) {
         ${now},
         ${now}
       )
-      RETURNING id, email, "companyName", "tradeName", city, state, gstin, "logoUrl",
+      RETURNING id, email, "companyName", "tradeName", industry, city, state, gstin, "logoUrl",
                 latitude, longitude,
                 "primaryPocName", "primaryPocEmail", "primaryPocNumber",
                 "collectionFrequency", "noOfKiosk", "kraftrebornCredits", "serviceStartDate", "contractEndDate",
@@ -627,6 +634,13 @@ async function handlePATCH(request: NextRequest) {
       values.push(name)
     }
     if (body?.tradeName !== undefined) setText("tradeName", body.tradeName)
+    if (body?.industry !== undefined) {
+      const industry = String(body.industry || "").trim()
+      if (industry && !isCustomerIndustry(industry)) {
+        return NextResponse.json({ success: false, error: "Invalid industry" }, { status: 400 })
+      }
+      setText("industry", industry)
+    }
     if (body?.serviceAmount !== undefined) {
       // Price shown on the Customer Profile; blank clears it.
       const raw = body.serviceAmount

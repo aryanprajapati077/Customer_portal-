@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { CUSTOMER_INDUSTRY_OPTIONS } from "@/lib/customer-fields"
 import {
   Select,
   SelectContent,
@@ -30,6 +31,7 @@ export type { CollectionPocForm } from "@/lib/poc-config"
 export type CreateCustomerFormState = {
   brandName: string
   tradeName: string
+  industry: string
   state: string
   city: string
   lsuName: string
@@ -61,6 +63,7 @@ export type CreateCustomerFormState = {
 export const EMPTY_CREATE_CUSTOMER_FORM: CreateCustomerFormState = {
   brandName: "",
   tradeName: "",
+  industry: "",
   state: "",
   city: "",
   lsuName: "",
@@ -590,6 +593,24 @@ export function CreateCustomerForm({
             value={form.contractRenewalDate}
             onChange={(e) => setForm((p) => ({ ...p, contractRenewalDate: e.target.value }))}
           />
+        </div>
+        <div className="space-y-2">
+          <Label>Industry</Label>
+          <Select
+            value={form.industry || undefined}
+            onValueChange={(v) => setForm((p) => ({ ...p, industry: v }))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select industry" />
+            </SelectTrigger>
+            <SelectContent>
+              {CUSTOMER_INDUSTRY_OPTIONS.map((opt) => (
+                <SelectItem key={opt} value={opt}>
+                  {opt}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-2">
           <Req>Collection Frequency</Req>

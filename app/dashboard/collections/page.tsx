@@ -19,6 +19,7 @@ import { MetricCard } from "@/components/portal/metric-card"
 import { usePortalData } from "@/hooks/use-portal-data"
 import { DownloadImpactReport } from "@/components/portal/download-impact-report"
 import { formatKg, formatPortalDate } from "@/lib/portal-metrics"
+import { kioskTypeLabel } from "@/lib/customer-fields"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -108,22 +109,7 @@ export default function CollectionsPage() {
     (customer as { collectionFrequency?: string } | null)?.collectionFrequency,
   )
 
-  const kioskTypes = useMemo(() => {
-    const c = customer as
-      | {
-          noOfBasicKiosk?: number
-          noOfAdvanceKiosk?: number
-          noOfPanVendorKiosk?: number
-          noOfWallMountKiosk?: number
-        }
-      | null
-      | undefined
-    const parts: string[] = []
-    if (Number(c?.noOfWallMountKiosk) > 0) parts.push("Wall-mounted")
-    if (Number(c?.noOfBasicKiosk) > 0 || Number(c?.noOfAdvanceKiosk) > 0) parts.push("Floor-standing")
-    if (Number(c?.noOfPanVendorKiosk) > 0) parts.push("Pan vendor")
-    return parts.length ? parts.join(" + ") : "As configured"
-  }, [customer])
+  const kioskTypes = kioskTypeLabel(customer)
 
   return (
     <PortalShell customer={customer} loading={authLoading || (!customer && dataLoading)}>
@@ -171,7 +157,7 @@ export default function CollectionsPage() {
               },
               {
                 icon: CalendarCheck2,
-                label: "Service Start Date",
+                label: "Installation Date",
                 value: startDate === "—" ? "—" : startDate,
               },
               { icon: RefreshCw, label: "Collection Frequency", value: frequency },

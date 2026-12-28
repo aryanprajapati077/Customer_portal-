@@ -64,7 +64,7 @@ export function HowItWorksDialog() {
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl border-[#E5E2DA] bg-[#FBFBF8] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-[family-name:var(--font-display)] text-xl">
+          <DialogTitle className="text-xl">
             How KraftReborn works
           </DialogTitle>
           <DialogDescription>

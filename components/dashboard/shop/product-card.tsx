@@ -59,7 +59,7 @@ export function ProductCard({ product, forceImage }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col p-3.5">
         <Link href={`/dashboard/shop/${product.id}`}>
-          <h3 className="line-clamp-1 font-[family-name:var(--font-display)] text-[14px] font-semibold tracking-tight text-[#141414] hover:text-[#1B7339]">
+          <h3 className="line-clamp-2 min-h-[40px] text-[14px] font-semibold leading-5 text-[#141414] hover:text-[#1B7339]">
             {product.name}
           </h3>
         </Link>

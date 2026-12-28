@@ -17,7 +17,7 @@ const PROFILE_SELECT = `
   "co2Saved", "kraftrebornCredits",
   COALESCE("krCreditsLocked", false) AS "krCreditsLocked",
   "treesEquivalent", "monthlyTarget",
-  "disposalUnitInstalled", "joinDate", "lastCollection", industry, "employeeCount",
+  "disposalUnitInstalled", "joinDate", industry, "employeeCount",
   "isGroup", "parentCustomerId", "updatedAt"
 `
 

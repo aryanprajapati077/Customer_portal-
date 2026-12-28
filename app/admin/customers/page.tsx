@@ -37,6 +37,7 @@ import {
 } from "@/components/admin/create-customer-form"
 import { Label } from "@/components/ui/label"
 import { COLLECTION_FREQUENCY_OPTIONS } from "@/lib/india-locations"
+import { CUSTOMER_INDUSTRY_OPTIONS } from "@/lib/customer-fields"
 import { defaultContractRenewalDate } from "@/lib/admin-permissions"
 import {
   deriveServiceStatusFromContractEnd,
@@ -64,6 +65,7 @@ type CustomerRow = {
   email: string
   companyName: string
   tradeName?: string | null
+  industry?: string | null
   city?: string | null
   state?: string | null
   gstin?: string | null
@@ -107,6 +109,7 @@ const SHEET_COLUMNS: { key: keyof CustomerRow | "collectionPocSummary"; label: s
   { key: "id", label: "Customer ID", width: 110 },
   { key: "companyName", label: "Brand Name", width: 160 },
   { key: "tradeName", label: "Trade Name", width: 150 },
+  { key: "industry", label: "Industry", width: 140 },
   { key: "gstin", label: "GSTIN", width: 140 },
   { key: "state", label: "State", width: 120 },
   { key: "city", label: "City", width: 110 },
@@ -160,6 +163,7 @@ function EditableCustomerSheet({
   const [draft, setDraft] = useState({
     companyName: customer.companyName || "",
     tradeName: customer.tradeName || "",
+    industry: customer.industry || "",
     gstin: customer.gstin || "",
     state: customer.state || "",
     city: customer.city || "",
@@ -206,6 +210,7 @@ function EditableCustomerSheet({
     setDraft({
       companyName: customer.companyName || "",
       tradeName: customer.tradeName || "",
+      industry: customer.industry || "",
       gstin: customer.gstin || "",
       state: customer.state || "",
       city: customer.city || "",
@@ -333,6 +338,7 @@ function EditableCustomerSheet({
         id: customer.id,
         companyName: draft.companyName.trim(),
         tradeName: draft.tradeName.trim(),
+        industry: draft.industry || null,
         gstin: draft.gstin.trim(),
         state: draft.state.trim(),
         city: draft.city.trim(),
@@ -445,6 +451,21 @@ function EditableCustomerSheet({
           {row(
             "Trade Name",
             <Input className={inputClass} value={draft.tradeName} onChange={(e) => set("tradeName", e.target.value)} />,
+          )}
+          {row(
+            "Industry",
+            <Select value={draft.industry || undefined} onValueChange={(v) => set("industry", v)}>
+              <SelectTrigger className="h-9 rounded-md border-[#D8D8D8] bg-white text-[13px]">
+                <SelectValue placeholder="Select industry" />
+              </SelectTrigger>
+              <SelectContent>
+                {CUSTOMER_INDUSTRY_OPTIONS.map((opt) => (
+                  <SelectItem key={opt} value={opt}>
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>,
           )}
           {row(
             "GSTIN",
@@ -1075,6 +1096,7 @@ export default function AdminCustomersPage() {
         body: JSON.stringify({
           brandName: createForm.brandName.trim(),
           tradeName: createForm.tradeName.trim(),
+          industry: createForm.industry || undefined,
           state: createForm.state,
           city: createForm.city,
           lsuName: createForm.lsuName.trim(),

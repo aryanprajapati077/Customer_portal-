@@ -25,18 +25,17 @@ interface ImpactAnalyticsProps {
   serviceStartDate?: string | Date | null
 }
 
-const PIE_COLORS = ["#1B7339", "#EF6C00", "#1565C0", "#7B1FA2"]
+const PIE_COLORS = ["#1B7339", "#EF6C00"]
 
 export function ImpactAnalytics({ metrics, collections, serviceStartDate }: ImpactAnalyticsProps) {
   const monthly = buildMonthlyTrend(collections, {
     startDate: serviceStartDate,
     includeButts: true,
   })
+  // Fixed composition of collected cigarette waste, by weight.
   const mix = [
-    { name: "Upcycled fibre", value: Math.max(1, metrics.microplasticsKg) },
-    { name: "Ash / other", value: Math.max(0.1, metrics.totalWasteKg - metrics.microplasticsKg) },
-    { name: "Credits value", value: Math.max(1, metrics.kraftrebornCredits / 50) },
-    { name: "Water index", value: Math.max(1, metrics.waterProtectedL / 200000) },
+    { name: "Microplastic", value: 70 },
+    { name: "Tobacco & ash", value: 30 },
   ]
 
   const kpis = [
@@ -160,17 +159,20 @@ export function ImpactAnalytics({ metrics, collections, serviceStartDate }: Impa
                   <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #E5E5E5", fontSize: 12 }} />
+              <Tooltip
+                contentStyle={{ borderRadius: 12, border: "1px solid #E5E5E5", fontSize: 12 }}
+                formatter={(v: number, name: string) => [`${v}%`, name]}
+              />
             </PieChart>
           </ResponsiveContainer>
           <div className="grid grid-cols-2 gap-1.5 mt-1">
             {mix.map((m, i) => (
-              <div key={m.name} className="flex items-center gap-1.5 text-[10px] text-[#5A5A5A]">
+              <div key={m.name} className="flex items-center gap-1.5 text-[12px] text-[#5A5A5A]">
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ background: PIE_COLORS[i % PIE_COLORS.length] }}
                 />
-                {m.name}
+                {m.name} – {m.value}%
               </div>
             ))}
           </div>

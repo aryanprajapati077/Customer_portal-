@@ -127,7 +127,7 @@ export function ImpactOverview({
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span className="text-[22px] font-bold text-[#1A1A1A]">{pct}%</span>
                 <span className="text-[10px] text-[#8A8A8A] leading-tight px-2">
-                  of {formatIndianNumber(yearlyGoalKg)} kg goal
+                  of {formatIndianNumber(yearlyGoalKg)} kg
                 </span>
               </div>
             </div>
@@ -138,7 +138,7 @@ export function ImpactOverview({
               </div>
               <div>
                 <p className="text-[18px] font-bold text-[#1A1A1A]">{formatKg(yearlyGoalKg, 0)}</p>
-                <p className="text-[12px] text-[#7A7A7A]">Yearly Goal</p>
+                <p className="text-[12px] text-[#7A7A7A]">Yearly Estimated Waste</p>
               </div>
             </div>
           </div>

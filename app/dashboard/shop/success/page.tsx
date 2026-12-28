@@ -44,7 +44,7 @@ function SuccessContent() {
             <Check className="w-7 h-7" />
           </div>
           <p className="text-xs tracking-[0.2em] uppercase text-stone-500">Order placed</p>
-          <h1 className="text-3xl md:text-4xl font-serif font-bold text-stone-900">Thank you, {contactName}.</h1>
+          <h1 className="text-3xl md:text-4xl font-bold text-stone-900">Thank you, {contactName}.</h1>
           <p className="text-stone-600">
             Order <strong className="text-stone-900">{orderId}</strong> is confirmed.
             {data?.email ? ` Updates will be sent to ${data.email}.` : ""}

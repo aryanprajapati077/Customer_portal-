@@ -89,7 +89,7 @@ export function OrderReceiptAnimation({
                   <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#1B7339]">
                     Buffindia
                   </p>
-                  <p className="mt-1 font-[family-name:var(--font-display)] text-[15px] font-bold text-[#141414]">
+                  <p className="mt-1 text-[15px] font-bold text-[#141414]">
                     Order Receipt
                   </p>
                   <p className="mt-1 text-[10px] text-[#8A8A8A]">#{orderNumber}</p>

@@ -107,7 +107,7 @@ export default function ProductDetailPage() {
               </Badge>
               <Badge className="bg-[#1B7339] text-[11px] font-medium">Custom logo at checkout</Badge>
             </div>
-            <h1 className="font-[family-name:var(--font-display)] text-[1.65rem] md:text-[2rem] font-bold leading-[1.2] tracking-tight text-[#141414]">
+            <h1 className="text-[1.65rem] md:text-[2rem] font-bold leading-[1.2] text-[#141414]">
               {product.name}
             </h1>
             <ProductPrice

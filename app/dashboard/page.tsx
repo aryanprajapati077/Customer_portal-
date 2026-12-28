@@ -45,9 +45,9 @@ export default function DashboardPage() {
   const { credits: liveCredits } = useLiveKrCredits(selectedLocationId)
 
   const latestReport = reports[0]
-  const name = firstName(
-    customer?.contactPerson || (customer as { primaryPocName?: string } | null)?.primaryPocName,
-  )
+  // Greet with the client (brand) name set in admin; fall back to the POC first name.
+  const name =
+    customer?.companyName?.trim() || firstName(customer?.contactPerson || customer?.primaryPocName)
   const waterLakh = Math.max(1, Math.round(metrics.waterProtectedL / 100000))
   const period = reportPeriodFromDate(latestReport?.date || latestReport?.period || null)
   const reportTitle =

@@ -6,6 +6,7 @@ import { PortalShell } from "@/components/portal/portal-shell"
 import { PageHeader } from "@/components/portal/page-header"
 import { usePortalData } from "@/hooks/use-portal-data"
 import { formatPortalDate } from "@/lib/portal-metrics"
+import { kioskTypeLabel } from "@/lib/customer-fields"
 import {
   SERVICE_STATUS,
   normalizeServiceStatus,
@@ -172,7 +173,7 @@ export default function OrganizationPage() {
               </Button>
             }
           >
-            <InfoRow label="Contact Person" value={customer?.contactPerson || "—"} />
+            <InfoRow label="POC Name" value={customer?.contactPerson || "—"} />
             <InfoRow label="Email Address" value={customer?.email || "—"} />
             <InfoRow label="Phone Number" value={customer?.phone || "—"} last={users.length === 0} />
 
@@ -210,12 +211,8 @@ export default function OrganizationPage() {
 
           <SectionCard icon={CalendarDays} title="Service Details">
             <InfoRow
-              label="Service Start Date"
-              value={
-                formatPortalDate(customer?.joinDate) === "—"
-                  ? "—"
-                  : formatPortalDate(customer?.joinDate)
-              }
+              label="Installation Date"
+              value={formatPortalDate(customer?.serviceStartDate || customer?.joinDate)}
             />
             <InfoRow
               label="Service Status"
@@ -246,7 +243,7 @@ export default function OrganizationPage() {
               label="Number of Kiosks Installed"
               value={String(customer?.disposalUnitInstalled ?? 0)}
             />
-            <InfoRow label="Kiosk Type" value="Wall-mounted + Floor-standing" last />
+            <InfoRow label="Kiosk Type" value={kioskTypeLabel(customer)} last />
           </SectionCard>
         </div>
       </div>

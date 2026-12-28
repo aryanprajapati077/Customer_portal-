@@ -16,7 +16,7 @@ export default function CartPage() {
       {lines.length === 0 ? (
         <div className="mx-auto max-w-lg rounded-[1.5rem] border border-[#E5E2DA] bg-[#F7F6F2] px-6 py-16 text-center">
           <Sparkles className="mx-auto mb-3 h-8 w-8 text-[#1B7339]/45" />
-          <p className="font-[family-name:var(--font-display)] text-[1.4rem] text-[#141414]">
+          <p className="text-[1.4rem] font-semibold text-[#141414]">
             Your cart is empty
           </p>
           <p className="mt-2 text-[13px] text-[#6B6B6B]">Browse the KraftReborn collection to start redeeming.</p>
@@ -55,7 +55,7 @@ export default function CartPage() {
                 <div className="min-w-0 flex-1 space-y-2">
                   <Link
                     href={`/dashboard/shop/${line.productId}`}
-                    className="line-clamp-1 font-[family-name:var(--font-display)] text-[15px] font-semibold text-[#141414] hover:text-[#1B7339]"
+                    className="line-clamp-1 text-[15px] font-semibold text-[#141414] hover:text-[#1B7339]"
                   >
                     {line.product.name}
                   </Link>
@@ -105,7 +105,7 @@ export default function CartPage() {
 
           <div className="lg:col-span-1">
             <div className="sticky top-24 space-y-4 rounded-[1.35rem] border border-black/[0.06] bg-[#F7F6F2] p-6">
-              <h2 className="font-[family-name:var(--font-display)] text-[1.25rem] text-[#141414]">
+              <h2 className="text-[1.25rem] font-semibold text-[#141414]">
                 Order summary
               </h2>
               <div className="space-y-2 text-[13px]">

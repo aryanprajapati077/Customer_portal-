@@ -7,6 +7,7 @@ import {
 export type NotificationTemplateId =
   | "collection_completed"
   | "kraftreborn_balance_added"
+  | "kr_credits_unlocked"
   | "support_ticket_received"
   | "support_ticket_resolved"
   | "password_reset"
@@ -113,6 +114,25 @@ export const NOTIFICATION_TEMPLATES: NotificationTemplateMeta[] = [
       signOff: "Team BuffIndia",
       footerLine: "Buffindia Receptacles Pvt. Ltd. · support@buffindia.com · www.buffindia.com",
       trigger: "When admin increases a customer's KraftReborn / rupee balance",
+    },
+  },
+  {
+    id: "kr_credits_unlocked",
+    name: "KraftReborn Credits Unlocked",
+    description: "Sent when admin unlocks a customer's KraftReborn credits after payment.",
+    placeholders: ["name", "company", "balance", "customerId", "portalUrl"],
+    defaults: {
+      subject: "Thank you for your payment – your KraftReborn credits are unlocked",
+      eyebrow: "BuffIndia · KraftReborn",
+      title: "Your KraftReborn credits are unlocked",
+      intro: "Hi {{name}},",
+      body: "Thank you for your payment. Your KraftReborn credits for {{company}} are now unlocked.\n\nAvailable balance: ₹{{balance}}\n\nYou can redeem upcycled KraftReborn products anytime from your ImpactOS shop.",
+      ctaLabel: "Redeem Now",
+      ctaUrl: "{{portalUrl}}/dashboard/shop/store",
+      closing: "Thank you for partnering with us for a cleaner India.",
+      signOff: "Team BuffIndia",
+      footerLine: "Buffindia Receptacles Pvt. Ltd. · support@buffindia.com · www.buffindia.com",
+      trigger: "When admin unlocks a customer's KR credits",
     },
   },
   {

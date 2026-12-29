@@ -117,19 +117,20 @@ async function handlePOST(request: NextRequest) {
     if (unlock) {
       const customer = await prisma.customer.findUnique({
         where: { id: customerId },
-        select: { email: true, contactPerson: true, companyName: true },
+        select: { email: true, contactPerson: true, companyName: true, kraftrebornCredits: true },
       })
       const to = String(customer?.email || "").toLowerCase().trim()
       if (to.includes("@")) {
         await sendNotificationEmail({
-          templateId: "support_ticket_resolved",
+          templateId: "kr_credits_unlocked",
           to,
           vars: {
             name: customer?.contactPerson?.split(" ")[0] || customer?.companyName || "Partner",
-            ticketId: ticketId?.slice(-8).toUpperCase() || "KRUNLOCK",
-            subject: "KR credits unlocked — you can redeem again",
+            company: customer?.companyName || "your account",
+            balance: String(Math.round(Number(customer?.kraftrebornCredits || 0))),
+            customerId,
           },
-        }).catch((err) => console.error("KR unlock resolved email failed:", err))
+        }).catch((err) => console.error("KR unlock email failed:", err))
       }
     }
 

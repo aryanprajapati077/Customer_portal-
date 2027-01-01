@@ -32,6 +32,7 @@ import {
 import { AdminPageHeader, AdminSearchInput } from "@/components/admin/admin-list-card"
 import { AdminEmptyState, AdminRefreshButton } from "@/components/admin/admin-ui"
 import { getVaultJson } from "@/lib/vault-fetch"
+import { groupMonthFolders, parseMonthFolder } from "@/lib/vault-months"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_ID, ONBOARDING_LABEL } from "@/lib/vault-onboarding"
 
@@ -292,6 +293,11 @@ function CustomerVault({
     return yearFiles.filter((f) => f.folder === folder && (!q || f.name.toLowerCase().includes(q)))
   }, [yearFiles, folder, filter])
   const activeFolder = yearFolders.find((f) => f.name === folder)
+  const tree = useMemo(() => groupMonthFolders(yearFolders), [yearFolders])
+  // The top-level folder being viewed, and the month inside it when one is open.
+  const openTop = tree.find((f) => f.name === folder || f.months.some((m) => m.name === folder))
+  const openMonth = openTop && openTop.name !== folder ? parseMonthFolder(folder ?? "") : null
+  const folderPath = openMonth ? `${openMonth.parent} / ${openMonth.label}` : folder
 
   const upload = async (list: FileList | File[] | null) => {
     if (!fy || !folder) return
@@ -339,7 +345,7 @@ function CustomerVault({
         }
         done++
       }
-      if (!big.length) setNotice({ tone: "ok", text: `${done} file${done === 1 ? "" : "s"} uploaded to ${fy} / ${folder}` })
+      if (!big.length) setNotice({ tone: "ok", text: `${done} file${done === 1 ? "" : "s"} uploaded to ${fy} / ${folderPath}` })
     } catch (e) {
       setNotice({ tone: "err", text: e instanceof Error ? e.message : "Upload failed" })
     } finally {
@@ -413,9 +419,10 @@ function CustomerVault({
     { label: "All customers", onClick: onBack },
     { label: name, onClick: fy ? () => go(null, null) : undefined },
     ...(fy ? [{ label: fy, onClick: folder ? () => go(fy, null) : undefined }] : []),
-    ...(fy && folder ? [{ label: folder }] : []),
+    ...(fy && openMonth ? [{ label: openMonth.parent, onClick: () => go(fy, openMonth.parent) }] : []),
+    ...(fy && folder ? [{ label: openMonth?.label ?? folder }] : []),
   ]
-  const title = folder ?? fy ?? name
+  const title = openMonth?.label ?? folder ?? fy ?? name
 
   return (
     <div className="space-y-5">
@@ -517,21 +524,22 @@ function CustomerVault({
         /* Level 2: folders of one year */
         <div className={cn(card, "overflow-hidden")}>
           <ul className="divide-y divide-[#ebe9e4]">
-            {yearFolders.map((f) => (
+            {tree.map((f) => (
               <li key={f.name}>
                 <button
                   type="button"
                   onClick={() => go(fy, f.name)}
                   className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-[#f7fbf7]"
                 >
-                  {f.count ? (
+                  {f.total ? (
                     <FolderOpen className="h-5 w-5 shrink-0 text-[#1B7339]" />
                   ) : (
                     <Folder className="h-5 w-5 shrink-0 text-[#a1a1a6]" />
                   )}
                   <span className="min-w-0 flex-1 truncate text-[15px] text-[#1d1d1f]">{f.name}</span>
                   <span className="text-[12px] text-[#86868b]">
-                    {f.count} file{f.count === 1 ? "" : "s"}
+                    {f.months.length ? `${f.months.length} month${f.months.length === 1 ? "" : "s"} · ` : ""}
+                    {f.total} file{f.total === 1 ? "" : "s"}
                   </span>
                   <ChevronRight className="h-4 w-4 text-[#c7c7cc]" />
                 </button>
@@ -558,7 +566,7 @@ function CustomerVault({
           <aside className={cn(card, "h-fit p-3")}>
             <p className="px-2 pb-2 text-[11px] font-medium uppercase tracking-wide text-[#86868b]">{fy}</p>
             <ul className="space-y-0.5">
-              {yearFolders.map((f) => (
+              {tree.map((f) => (
                 <li key={f.name}>
                   <button
                     type="button"
@@ -574,14 +582,51 @@ function CustomerVault({
                       <Folder className="h-4 w-4 shrink-0 text-[#a1a1a6]" />
                     )}
                     <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                    <span className="text-[11px] text-[#86868b]">{f.count}</span>
+                    <span className="text-[11px] text-[#86868b]">{f.total}</span>
                   </button>
+                  {openTop?.name === f.name && f.months.length ? (
+                    <ul className="ml-4 mt-0.5 space-y-0.5 border-l border-[#ebe9e4] pl-2">
+                      {f.months.map((m) => (
+                        <li key={m.name}>
+                          <button
+                            type="button"
+                            onClick={() => go(fy, m.name)}
+                            className={cn(
+                              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px]",
+                              folder === m.name ? "bg-[#eef7ef] font-medium text-[#1B7339]" : "text-[#1d1d1f] hover:bg-[#f5f5f3]",
+                            )}
+                          >
+                            <span className="min-w-0 flex-1 truncate">{m.label}</span>
+                            <span className="text-[11px] text-[#86868b]">{m.count}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
           </aside>
 
           <div className="space-y-4">
+            {openTop?.name === folder && openTop.months.length ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {openTop.months.map((m) => (
+                  <button
+                    key={m.name}
+                    type="button"
+                    onClick={() => go(fy, m.name)}
+                    className={cn(card, "flex items-center gap-3 p-4 text-left transition hover:ring-1 hover:ring-[#c8e6d4]")}
+                  >
+                    <FolderOpen className="h-5 w-5 shrink-0 text-[#1B7339]" />
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-[#1d1d1f]">{m.label}</span>
+                    <span className="text-[12px] text-[#86868b]">
+                      {m.count} file{m.count === 1 ? "" : "s"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div
               onDragOver={(e) => {
                 e.preventDefault()
@@ -606,7 +651,7 @@ function CustomerVault({
                 </button>{" "}
                 — they go into{" "}
                 <span className="font-semibold">
-                  {fy} / {folder}
+                  {fy} / {folderPath}
                 </span>
               </p>
               <p className="text-[12px] text-[#86868b]">PDF, images, Word, Excel… up to {Math.round(maxBytes / 1048576)} MB each</p>
@@ -621,7 +666,7 @@ function CustomerVault({
             <div className={cn(card, "p-4")}>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[15px] font-semibold text-[#1d1d1f]">
-                  {folder} <span className="text-[13px] font-normal text-[#86868b]">({shown.length})</span>
+                  {openMonth?.label ?? folder} <span className="text-[13px] font-normal text-[#86868b]">({shown.length})</span>
                 </p>
                 <div className="flex items-center gap-2">
                   {activeFolder && !activeFolder.isDefault && activeFolder.count === 0 ? (

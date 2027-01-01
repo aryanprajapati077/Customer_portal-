@@ -17,6 +17,7 @@ import {
 import { normalizeServiceStatus, resolveServiceStatusOnSave } from "@/lib/service-status"
 import { syncServiceStatusesFromContractDates } from "@/lib/service-renewal-reminders"
 import { withAudit } from "@/lib/audit-log"
+import { KR_LOCK_DEFAULT_REASON } from "@/lib/kr-credits-lock"
 
 async function ensureCustomerColumns() {
   // Run once per server process — avoid ALTER TABLE on every list request
@@ -405,6 +406,7 @@ async function handlePOST(request: NextRequest) {
         "collectionPocs", "serviceStartDate", "contractEndDate",
         "noOfKiosk", "noOfBasicKiosk", "noOfAdvanceKiosk", "noOfPanVendorKiosk", "noOfWallMountKiosk",
         "collectionFrequency", "kraftrebornCredits",
+        "krCreditsLocked", "krCreditsLockedAt", "krCreditsLockedReason",
         "contactPerson", phone, address, status, "serviceStatus", "disposalUnitInstalled",
         "joinDate", "isGroup", "parentCustomerId",
         "createdAt", "updatedAt"
@@ -438,6 +440,9 @@ async function handlePOST(request: NextRequest) {
         ${noOfWallMountKiosk},
         ${collectionFrequency},
         ${kraftrebornCredits},
+        ${kraftrebornCredits > 0},
+        ${kraftrebornCredits > 0 ? now : null},
+        ${kraftrebornCredits > 0 ? KR_LOCK_DEFAULT_REASON : null},
         ${primaryPocName},
         ${primaryPocNumber},
         ${address},
@@ -529,6 +534,22 @@ async function handlePATCH(request: NextRequest) {
       creditsDelta = delta
       updates.push(`"kraftrebornCredits" = GREATEST(0, COALESCE("kraftrebornCredits", 0) + $${i++})`)
       values.push(delta)
+    }
+    // Newly added credits start locked — admin unlocks them once payment is cleared.
+    // Compared inside the UPDATE so re-saving an unchanged or lower balance never locks.
+    if ((hasAbsCredits || hasDeltaCredits) && body?.krCreditsLocked === undefined) {
+      const increased = hasDeltaCredits
+        ? `$${i++}::float8 > 0`
+        : `$${i++}::float8 > COALESCE("kraftrebornCredits", 0)`
+      const abs = Math.max(0, Math.floor(Number(body.kraftrebornCredits)))
+      values.push(hasDeltaCredits ? creditsDelta : Number.isFinite(abs) ? abs : 0)
+      updates.push(`"krCreditsLocked" = CASE WHEN ${increased} THEN true ELSE "krCreditsLocked" END`)
+      updates.push(
+        `"krCreditsLockedAt" = CASE WHEN ${increased} THEN COALESCE("krCreditsLockedAt", CURRENT_TIMESTAMP) ELSE "krCreditsLockedAt" END`,
+      )
+      updates.push(
+        `"krCreditsLockedReason" = CASE WHEN ${increased} THEN COALESCE("krCreditsLockedReason", '${KR_LOCK_DEFAULT_REASON}') ELSE "krCreditsLockedReason" END`,
+      )
     }
     if (body?.krCreditsLocked !== undefined) {
       const locked = Boolean(body.krCreditsLocked)

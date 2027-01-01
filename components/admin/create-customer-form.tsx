@@ -682,7 +682,7 @@ export function CreateCustomerForm({
       </div>
       </FormSection>
 
-      <FormSection title="KraftReborn credits" description="Required so the customer can redeem in the shop.">
+      <FormSection title="KraftReborn credits" description="Credits start locked. Unlock them from KR Credits once payment is cleared.">
         <div className="space-y-2">
           <Req>KR Amount (₹)</Req>
           <Input

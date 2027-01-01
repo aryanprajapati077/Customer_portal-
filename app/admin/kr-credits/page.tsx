@@ -218,15 +218,21 @@ export default function AdminKrCreditsPage() {
     })
     const data = await res.json()
     if (data?.success && data.customer) {
+      const creditFields = {
+        kraftrebornCredits: data.customer.kraftrebornCredits,
+        krCreditsLocked: Boolean(data.customer.krCreditsLocked),
+        krCreditsLockedAt: data.customer.krCreditsLockedAt ?? null,
+        krCreditsLockedReason: data.customer.krCreditsLockedReason ?? null,
+      }
       setCustomers((prev) =>
         prev.map((c) =>
           c.id === id
-            ? { ...c, kraftrebornCredits: data.customer.kraftrebornCredits, updatedAt: data.customer.updatedAt }
+            ? { ...c, ...creditFields, updatedAt: data.customer.updatedAt }
             : c,
         ),
       )
       setSelected((s) =>
-        s?.id === id ? { ...s, kraftrebornCredits: data.customer.kraftrebornCredits } : s,
+        s?.id === id ? { ...s, ...creditFields } : s,
       )
       if (closeSheet) setSheetAmount("")
       return true
@@ -302,7 +308,7 @@ export default function AdminKrCreditsPage() {
       <AdminPageHeader
         icon={<Coins className="h-6 w-6 text-primary" />}
         title="KR Credits"
-        description="Assign KR balance and lock / unlock redemption when service payment is pending"
+        description="Added credits start locked. Unlock them once the service payment is cleared"
         search={
           <AdminSearchInput
             value={q}
@@ -451,6 +457,9 @@ export default function AdminKrCreditsPage() {
               ) : null}
             </div>
           </div>
+          <p className="text-[11px] text-muted-foreground">
+            Adding credits locks the client&apos;s full balance until you unlock it.
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               onClick={creditMode === "add" ? addCredits : setCredits}
@@ -660,8 +669,8 @@ export default function AdminKrCreditsPage() {
               </div>
               <p className="text-[11px] text-muted-foreground">
                 {sheetMode === "add"
-                  ? "Client receives an email when extra credits are added."
-                  : "Set the exact balance. Email is sent only when the balance increases."}
+                  ? "Adding credits locks the client's full balance until you unlock it. Client receives an email."
+                  : "Increasing the balance locks it until you unlock it, and emails the client. Decreasing does neither."}
               </p>
             </AdminSheetSection>
 

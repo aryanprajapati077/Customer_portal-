@@ -22,6 +22,8 @@ export async function ensureKrCreditsLockColumns() {
   await g.__buffKrLockCols
 }
 
+export const KR_LOCK_DEFAULT_REASON = "Service payment pending"
+
 export const KR_CREDITS_LOCKED_MESSAGE =
   "Your service payment is pending. KR credits are locked until payment is cleared."
 

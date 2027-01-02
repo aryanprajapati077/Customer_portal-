@@ -257,7 +257,15 @@ function Cover({ c, ct, ctx }: { c: QuotationConfig; ct: QuotationContent; ctx: 
   )
 }
 
+/** Largest size up to `max` at which bold text stays on one line in `width` (Poppins Bold glyph widths, rounded up). */
+function fitSize(text: string, width: number, max: number): number {
+  const em = [...text].reduce((w, ch) => w + (/[,.\s]/.test(ch) ? 0.3 : ch === "-" ? 0.45 : 0.67), 0)
+  return Math.min(max, Math.floor((width / em) * 10) / 10)
+}
+
 // ── 2. Proposed commercials ──────────────────────────────────────────────
+
+const STRIP_W = 481 // page width less the side margins
 
 function Commercials({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: QuotationContent; ctx: Ctx }) {
   const auto =
@@ -281,7 +289,7 @@ function Commercials({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: Q
   const six = k.discount > 0 && k.surcharge > 0
   const strip: [string, string, number][] = [
     ["Total Cost", `₹${plainRupees(k.totalCost)}`, six ? 75 : 88],
-    ...((k.discount > 0 ? [["Discount", `- ₹${plainRupees(k.discount)}`, six ? 75 : 82]] : []) as [string, string, number][]),
+    ...((k.discount > 0 ? [["Discount", `-₹${plainRupees(k.discount)}`, six ? 75 : 82]] : []) as [string, string, number][]),
     ...((k.surcharge > 0 || !k.discount ? [["Surcharge", `₹${plainRupees(k.surcharge)}`, six ? 66 : 82]] : []) as [string, string, number][]),
     [k.taxType === "SEZ" ? "GST (SEZ 0%)" : "GST (18%)", `₹${plainRupees(k.igst)}`, six ? 72 : 88],
     ["Total Amount", `₹${plainRupees(k.grandTotal)}`, six ? 108 : 133],
@@ -320,20 +328,22 @@ function Commercials({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: Q
         <View style={{ ...s.strip, marginTop: both ? 37 : 52 }} wrap={false}>
           {strip.map(([l, v, w], i) => {
             const hi = i === strip.length - 2
+            const pad = six ? 6 : 10
+            const cellW = w || STRIP_W - strip.reduce((sum, cell) => sum + cell[2], 0)
             return (
               <View
                 key={l}
                 style={{
                   ...(w ? { width: w } : { flex: 1 }),
                   paddingTop: 14,
-                  paddingHorizontal: six ? 6 : 10,
+                  paddingHorizontal: pad,
                   backgroundColor: hi ? NAVY : TINT,
                   borderRightWidth: i < strip.length - 3 ? 0.5 : 0,
                   borderRightColor: HAIR,
                 }}
               >
                 <Text style={{ ...s.stripLab, color: hi ? "#c9ccdc" : MUTED }}>{l}</Text>
-                <Text style={T(six ? (hi ? 13 : 10.5) : hi ? (v.length > 11 ? 15 : 18) : v.length > 9 ? 12.5 : 16, hi ? "#ffffff" : NAVY, 700)}>{v}</Text>
+                <Text style={T(fitSize(v, cellW - pad * 2, six ? (hi ? 13 : 10.5) : hi ? 18 : 16), hi ? "#ffffff" : NAVY, 700)}>{v}</Text>
               </View>
             )
           })}

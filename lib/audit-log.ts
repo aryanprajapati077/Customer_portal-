@@ -123,6 +123,14 @@ const AREAS = {
       summary: body.unlock === false ? "Closed KR unlock request" : "Unlocked KR credits",
     }),
   },
+  "kr-claim-reminder": {
+    label: "KR Credits",
+    noun: "KR claim reminder",
+    table: "Customer",
+    nameCol: "companyName",
+    ids: ({ body }) => [body.customerId],
+    describe: () => send("Sent KR claim reminder"),
+  },
   collections: { label: "Collections", noun: "collection", table: "Collection" },
   "reverify-collections": {
     label: "Collections",

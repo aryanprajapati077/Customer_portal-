@@ -26,6 +26,7 @@ import {
   Calculator,
   MessageSquare,
   Coins,
+  Gift,
   Newspaper,
   UsersRound,
   BarChart3,
@@ -89,6 +90,12 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { href: "/admin/vault", label: "Vault", icon: FolderLock, keywords: ["documents", "files", "agreements", "invoices"] },
       { href: "/admin/group-clients", label: "Group Clients", icon: UsersRound },
       { href: "/admin/kr-credits", label: "KR Credits", icon: Coins },
+      {
+        href: "/admin/kr-credits/claims",
+        label: "KR Claims",
+        icon: Gift,
+        keywords: ["kr", "claim", "redeem", "reminder", "credits", "kraftreborn"],
+      },
       {
         href: "/admin/kr-credits/unlock-requests",
         label: "KR Support",

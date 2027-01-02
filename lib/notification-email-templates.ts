@@ -8,6 +8,7 @@ export type NotificationTemplateId =
   | "collection_completed"
   | "kraftreborn_balance_added"
   | "kr_credits_unlocked"
+  | "kr_claim_reminder"
   | "support_ticket_received"
   | "support_ticket_resolved"
   | "password_reset"
@@ -133,6 +134,25 @@ export const NOTIFICATION_TEMPLATES: NotificationTemplateMeta[] = [
       signOff: "Team BuffIndia",
       footerLine: "Buffindia Receptacles Pvt. Ltd. · support@buffindia.com · www.buffindia.com",
       trigger: "When admin unlocks a customer's KR credits",
+    },
+  },
+  {
+    id: "kr_claim_reminder",
+    name: "KraftReborn Claim Reminder",
+    description: "Reminds a customer to claim their unused KraftReborn credits.",
+    placeholders: ["name", "company", "balance", "customerId", "portalUrl"],
+    defaults: {
+      subject: "Reminder: ₹{{balance}} in KraftReborn credits waiting for you",
+      eyebrow: "BuffIndia · KraftReborn",
+      title: "Your KraftReborn credits are waiting",
+      intro: "Hi {{name}},",
+      body: "{{company}} has KraftReborn credits that have not been claimed yet.\n\nAvailable balance: ₹{{balance}}\n\nYou can use them to order upcycled KraftReborn products from your ImpactOS shop. Sign in, choose your products and select KR Credits at checkout.",
+      ctaLabel: "Claim Now",
+      ctaUrl: "{{portalUrl}}/dashboard/shop/store",
+      closing: "Need help placing your order? Write to us at support@buffindia.com.",
+      signOff: "Team BuffIndia",
+      footerLine: "Buffindia Receptacles Pvt. Ltd. · support@buffindia.com · www.buffindia.com",
+      trigger: "When admin clicks Email on a customer in KR Credits or KR Claims",
     },
   },
   {

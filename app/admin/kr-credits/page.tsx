@@ -19,6 +19,7 @@ import {
   AdminSheetField,
   AdminSheetSection,
 } from "@/components/admin/admin-detail-sheet"
+import { KrClaimPanel } from "@/components/admin/kr-claim-panel"
 import { CustomerSearchSelect } from "@/components/admin/customer-search-select"
 
 type CustomerRow = {
@@ -362,6 +363,12 @@ export default function AdminKrCreditsPage() {
           Export Excel
         </Button>
         <Link
+          href="/admin/kr-credits/claims"
+          className="inline-flex items-center rounded-full border border-[#ebe9e4] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1B7339] hover:bg-[#F7FBF7]"
+        >
+          Track KR claims →
+        </Link>
+        <Link
           href="/admin/kr-credits/unlock-requests"
           className="inline-flex items-center rounded-full border border-[#ebe9e4] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1B7339] hover:bg-[#F7FBF7]"
         >
@@ -590,6 +597,12 @@ export default function AdminKrCreditsPage() {
                 }
               />
             </AdminSheetSection>
+
+            <KrClaimPanel
+              customerId={selected.id}
+              balance={Math.floor(Number(selected.kraftrebornCredits) || 0)}
+              locked={Boolean(selected.krCreditsLocked)}
+            />
 
             <AdminSheetSection title="Lock / unlock KR credits">
               <p className="mb-3 text-[12px] text-muted-foreground">

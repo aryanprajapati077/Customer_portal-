@@ -632,7 +632,7 @@ export function QuotationEditor({
           <ET single value={draft.commercials.subtitle} onChange={(v) => upd((d) => { d.commercials.subtitle = v })} style={{ ...S.sub, marginTop: 2 }} placeholder={`${auto}  (automatic)`} />
           <div style={{ width: px(51), height: px(2.2), background: ORANGE, marginTop: px(14), marginBottom: px(22) }} />
           <FormNote>
-            Kiosk photos, company name, location, kiosk counts and the price strip (Total cost, Surcharge, GST, Total amount,
+            Kiosk photos, company name, location, kiosk counts and the price strip (Total cost, Discount, Surcharge, GST, Total amount,
             Complimentary) come from the quotation form.
           </FormNote>
           <div className="flex items-center" style={{ background: TINT, borderLeft: `3px solid ${ORANGE}`, padding: `${px(8)} ${px(12)}`, marginTop: px(17) }}>

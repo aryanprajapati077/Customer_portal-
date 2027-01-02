@@ -4,6 +4,7 @@ import { coerceContent, type QuotationContent } from "@/lib/quotation-content"
 
 export type KioskType = "Basic" | "Advance" | "Combo"
 export type LineType = KioskType | "Custom"
+export type DiscountType = "percent" | "amount"
 
 export type PartyDetails = {
   name: string
@@ -27,6 +28,9 @@ export type QuotationItem = {
   units: number
   advanceUnits: number
   net: number
+  /** Discount on this item before GST: a percentage of its value, or rupees off the whole line */
+  discount: number
+  discountType: DiscountType
   sac: string
   /** net follows the standard rate until the user edits it */
   auto: boolean
@@ -224,6 +228,9 @@ export type ComputedLine = {
   sac: string
   qty: number
   rate: number
+  discount: number // rupees off the line, before tax
+  discountLabel: string // "Discount (10%)" | "Discount"
+  taxable: number // qty × rate − discount
   igst: number // total tax on the line (IGST, or CGST+SGST)
   cgst: number
   sgst: number
@@ -241,9 +248,10 @@ export type Computed = {
   cgst: number
   sgst: number
   lines: ComputedLine[]
-  totalCost: number // taxable value of all lines
+  totalCost: number // value of all lines before discount
+  discount: number // total of the line discounts
   surcharge: number
-  taxable: number // totalCost + surcharge
+  taxable: number // totalCost - discount + surcharge
   igst: number
   grandTotal: number
   complimentary: number
@@ -305,6 +313,18 @@ export function taxTypeFor(c: Pick<QuotationConfig, "sez" | "bill">): TaxType {
   return intraState ? "CGST_SGST" : "IGST"
 }
 
+/** Value of an item before discount and GST. */
+export function itemValue(it: QuotationItem): number {
+  return r2((it.type === "Custom" ? it.units : 1) * r2(it.net))
+}
+
+/** Rupees off an item: never more than the item's own value. */
+export function itemDiscount(it: QuotationItem): number {
+  const value = itemValue(it)
+  const d = Math.max(0, it.discount || 0)
+  return Math.min(value, r2(it.discountType === "amount" ? d : (value * d) / 100))
+}
+
 export function computeQuotation(c: QuotationConfig): Computed {
   const taxType = taxTypeFor(c)
   const gstRate = taxType === "SEZ" ? 0 : GST_RATE
@@ -317,7 +337,8 @@ export function computeQuotation(c: QuotationConfig): Computed {
     const custom = it.type === "Custom"
     const qty = custom ? it.units : 1
     const rate = r2(it.net)
-    const base = r2(qty * rate)
+    const discount = itemDiscount(it)
+    const base = r2(itemValue(it) - discount)
     if (it.type === "Basic" || it.type === "Combo") basicUnits += it.units
     if (it.type === "Advance") advanceUnits += it.units
     if (it.type === "Combo") advanceUnits += it.advanceUnits
@@ -332,6 +353,9 @@ export function computeQuotation(c: QuotationConfig): Computed {
       sac: it.sac || DEFAULT_SAC,
       qty,
       rate,
+      discount,
+      discountLabel: it.discountType === "amount" ? "Discount" : `Discount (${it.discount}%)`,
+      taxable: base,
       igst: r2(base * gstRate),
       cgst: taxType === "CGST_SGST" ? half(base) : 0,
       sgst: taxType === "CGST_SGST" ? half(base) : 0,
@@ -341,8 +365,9 @@ export function computeQuotation(c: QuotationConfig): Computed {
   })
 
   const totalCost = r2(lines.reduce((s, l) => s + l.qty * l.rate, 0))
+  const discount = r2(lines.reduce((s, l) => s + l.discount, 0))
   const surcharge = r2(c.surcharge || 0)
-  const taxable = r2(totalCost + surcharge)
+  const taxable = r2(totalCost - discount + surcharge)
   const cgst = taxType === "CGST_SGST" ? half(taxable) : 0
   const sgst = cgst
   const igst = taxType === "CGST_SGST" ? r2(cgst + sgst) : r2(taxable * gstRate)
@@ -356,6 +381,7 @@ export function computeQuotation(c: QuotationConfig): Computed {
     sgst,
     lines,
     totalCost,
+    discount,
     surcharge,
     taxable,
     igst,
@@ -378,6 +404,8 @@ export function newItem(type: LineType = "Basic"): QuotationItem {
     units: type === "Custom" ? 1 : 1,
     advanceUnits: type === "Combo" ? 1 : 0,
     net: type === "Custom" ? 0 : STANDARD_RATE[type],
+    discount: 0,
+    discountType: "percent",
     sac: DEFAULT_SAC,
     auto: type !== "Custom",
     period: "",
@@ -449,6 +477,8 @@ export function coerceQuotation(raw: unknown): QuotationConfig {
         units: Math.floor(num(it.units, 1)) || (type === "Custom" ? 1 : 0),
         advanceUnits: type === "Combo" ? Math.floor(num(it.advanceUnits)) : 0,
         net: num(it.net),
+        discount: num(it.discount),
+        discountType: it.discountType === "amount" ? "amount" as const : "percent" as const,
         sac: str(it.sac, DEFAULT_SAC) || DEFAULT_SAC,
         auto: it.auto === true,
         period: str(it.period).slice(0, 60),
@@ -465,11 +495,11 @@ export function coerceQuotation(raw: unknown): QuotationConfig {
     const pkg = b.packageRate === null || b.packageRate === "" || b.packageRate === undefined ? null : num(b.packageRate)
     items = [{
       type: kt, name: "", units: kt === "Advance" ? ak : bk, advanceUnits: kt === "Combo" ? ak : 0,
-      net: pkg ?? bk * br + ak * ar, sac: DEFAULT_SAC, auto: false, period: "", notes: "",
+      net: pkg ?? bk * br + ak * ar, discount: 0, discountType: "percent", sac: DEFAULT_SAC, auto: false, period: "", notes: "",
     }]
     for (const x of Array.isArray(b.extraItems) ? b.extraItems : []) {
       const it = (x && typeof x === "object" ? x : {}) as Record<string, unknown>
-      items.push({ type: "Custom", name: str(it.name), units: num(it.qty, 1) || 1, advanceUnits: 0, net: num(it.rate), sac: str(it.sac, DEFAULT_SAC) || DEFAULT_SAC, auto: false, period: "", notes: "" })
+      items.push({ type: "Custom", name: str(it.name), units: num(it.qty, 1) || 1, advanceUnits: 0, net: num(it.rate), discount: 0, discountType: "percent", sac: str(it.sac, DEFAULT_SAC) || DEFAULT_SAC, auto: false, period: "", notes: "" })
     }
   }
   const slugs = new Set(QUOTATION_PRODUCTS.map((p) => p.slug))
@@ -504,6 +534,9 @@ export function quotationErrors(c: QuotationConfig): string[] {
   if (!c.bill.name.trim()) errs.push("Billing name is required")
   c.items.forEach((it, i) => {
     const n = `Item ${i + 1}`
+    if (it.discountType === "amount" ? it.discount > itemValue(it) : it.discount > 100) {
+      errs.push(`${n}: discount cannot be more than ${it.discountType === "amount" ? "the item value" : "100%"}`)
+    }
     if (it.type === "Custom") {
       if (!it.name.trim()) errs.push(`${n}: item name is required`)
       if (it.units < 1) errs.push(`${n}: quantity must be at least 1`)

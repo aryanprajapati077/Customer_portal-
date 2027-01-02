@@ -277,11 +277,14 @@ function Commercials({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: Q
     ["Total Units", String(k.totalUnits)],
     ["Service Duration", k.durationLabel],
   ]
+  // A discount takes the place of an unused surcharge; with both there are six narrower cells.
+  const six = k.discount > 0 && k.surcharge > 0
   const strip: [string, string, number][] = [
-    ["Total Cost", `₹${plainRupees(k.totalCost)}`, 88],
-    ["Surcharge", `₹${plainRupees(k.surcharge)}`, 82],
-    [k.taxType === "SEZ" ? "GST (SEZ 0%)" : "GST (18%)", `₹${plainRupees(k.igst)}`, 88],
-    ["Total Amount", `₹${plainRupees(k.grandTotal)}`, 133],
+    ["Total Cost", `₹${plainRupees(k.totalCost)}`, six ? 75 : 88],
+    ...((k.discount > 0 ? [["Discount", `- ₹${plainRupees(k.discount)}`, six ? 75 : 82]] : []) as [string, string, number][]),
+    ...((k.surcharge > 0 || !k.discount ? [["Surcharge", `₹${plainRupees(k.surcharge)}`, six ? 66 : 82]] : []) as [string, string, number][]),
+    [k.taxType === "SEZ" ? "GST (SEZ 0%)" : "GST (18%)", `₹${plainRupees(k.igst)}`, six ? 72 : 88],
+    ["Total Amount", `₹${plainRupees(k.grandTotal)}`, six ? 108 : 133],
     ["Complimentary", `₹${plainRupees(k.complimentary)}`, 0],
   ]
   const panelW = both ? 260 : 226
@@ -316,21 +319,21 @@ function Commercials({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: Q
         </View>
         <View style={{ ...s.strip, marginTop: both ? 37 : 52 }} wrap={false}>
           {strip.map(([l, v, w], i) => {
-            const hi = i === 3
+            const hi = i === strip.length - 2
             return (
               <View
                 key={l}
                 style={{
                   ...(w ? { width: w } : { flex: 1 }),
                   paddingTop: 14,
-                  paddingHorizontal: 10,
+                  paddingHorizontal: six ? 6 : 10,
                   backgroundColor: hi ? NAVY : TINT,
-                  borderRightWidth: i < 2 ? 0.5 : 0,
+                  borderRightWidth: i < strip.length - 3 ? 0.5 : 0,
                   borderRightColor: HAIR,
                 }}
               >
                 <Text style={{ ...s.stripLab, color: hi ? "#c9ccdc" : MUTED }}>{l}</Text>
-                <Text style={T(hi ? (v.length > 11 ? 15 : 18) : v.length > 9 ? 12.5 : 16, hi ? "#ffffff" : NAVY, 700)}>{v}</Text>
+                <Text style={T(six ? (hi ? 13 : 10.5) : hi ? (v.length > 11 ? 15 : 18) : v.length > 9 ? 12.5 : 16, hi ? "#ffffff" : NAVY, 700)}>{v}</Text>
               </View>
             )
           })}
@@ -446,6 +449,9 @@ function Invoice({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: Quota
             {l.description.map((d, i) => (
               <Text key={i} style={{ ...s.cellM, lineHeight: lh }}>{d}</Text>
             ))}
+            {l.discount > 0 && (
+              <Text style={{ ...s.cellM, lineHeight: lh, color: INK }}>{l.discountLabel}: - ₹{plainRupees(l.discount)}</Text>
+            )}
             {l.notes.map((n, i) => (
               <Text key={`n${i}`} style={{ ...s.cellM, lineHeight: lh, fontStyle: "italic", color: INK }}>{i === 0 ? "Note: " : ""}{n}</Text>
             ))}
@@ -468,9 +474,9 @@ function Invoice({ c, k, ct, ctx }: { c: QuotationConfig; k: Computed; ct: Quota
     }
   }
   const totals: [string, string][] = [
-    ...(k.surcharge > 0
-      ? ([["Sub Total (₹)", formatInrNumber(k.totalCost)], ["Add Surcharge (₹)", formatInrNumber(k.surcharge)]] as [string, string][])
-      : []),
+    ...((k.discount > 0 || k.surcharge > 0 ? [["Sub Total (₹)", formatInrNumber(k.totalCost)]] : []) as [string, string][]),
+    ...((k.discount > 0 ? [["Less Discount (₹)", `- ${formatInrNumber(k.discount)}`]] : []) as [string, string][]),
+    ...((k.surcharge > 0 ? [["Add Surcharge (₹)", formatInrNumber(k.surcharge)]] : []) as [string, string][]),
     ["Total Amount before Tax (₹)", formatInrNumber(k.taxable)],
     ...(cgst
       ? ([["Add CGST 9% (₹)", formatInrNumber(k.cgst)], ["Add SGST 9% (₹)", formatInrNumber(k.sgst)]] as [string, string][])

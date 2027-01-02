@@ -18,6 +18,9 @@ import {
   emptyParty,
   newItem,
   standardNet,
+  itemDiscount,
+  itemValue,
+  type DiscountType,
   type LineType,
   type QuotationItem,
   QUOTATION_STATUSES,
@@ -167,7 +170,7 @@ export default function AdminQuotationsPage() {
   const changeType = (i: number, type: LineType) =>
     setQ((p) => ({
       ...p,
-      items: p.items.map((x, j) => (j === i ? { ...newItem(type), units: x.units > 0 ? x.units : 1, name: x.name, period: x.period, notes: x.notes, net: type === "Custom" ? x.net : standardNet({ ...newItem(type), units: x.units > 0 ? x.units : 1 }) } : x)),
+      items: p.items.map((x, j) => (j === i ? { ...newItem(type), units: x.units > 0 ? x.units : 1, name: x.name, period: x.period, notes: x.notes, discount: x.discount, discountType: x.discountType, net: type === "Custom" ? x.net : standardNet({ ...newItem(type), units: x.units > 0 ? x.units : 1 }) } : x)),
     }))
   const addItem = () => setQ((p) => ({ ...p, items: [...p.items, newItem("Basic")] }))
   const removeItem = (i: number) => setQ((p) => ({ ...p, items: p.items.length > 1 ? p.items.filter((_, j) => j !== i) : p.items }))
@@ -311,8 +314,8 @@ export default function AdminQuotationsPage() {
     const d = await (await fetch(`/api/admin/quotations?id=${id}`)).json()
     if (!d.success) return setMsg({ kind: "err", text: d.error || "Could not open" })
     const raw = { ...defaultQuotation(), ...d.quotation.config } as QuotationConfig
-    // Older saved quotations have no per-item period / notes.
-    const c = { ...raw, items: raw.items.map((it) => ({ ...it, period: it.period ?? "", notes: it.notes ?? "" })) }
+    // Older saved quotations have no per-item period / notes / discount.
+    const c = { ...raw, items: raw.items.map((it) => ({ ...it, period: it.period ?? "", notes: it.notes ?? "", discount: it.discount ?? 0, discountType: it.discountType ?? "percent" })) }
     if (duplicate) {
       c.piNo = await fetchNextPi()
       c.date = defaultQuotation().date
@@ -767,6 +770,33 @@ export default function AdminQuotationsPage() {
                       </Field>
                     )}
                   </div>
+                  <div className="grid items-end gap-3 sm:grid-cols-[180px_1fr]">
+                    <Field label="Discount (before GST)">
+                      <div className="flex gap-2">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={it.discountType === "percent" ? 100 : undefined}
+                          aria-label="Discount"
+                          value={it.discount}
+                          onChange={(e) => setItem(i, { discount: numVal(e.target.value) })}
+                        />
+                        <Select value={it.discountType} onValueChange={(v) => setItem(i, { discountType: v as DiscountType })}>
+                          <SelectTrigger className="w-[68px] shrink-0" aria-label="Discount in percent or rupees"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="percent">%</SelectItem>
+                            <SelectItem value="amount">₹</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </Field>
+                    {itemDiscount(it) > 0 && (
+                      <p className="pb-2 text-xs text-muted-foreground">
+                        ₹{formatInrNumber(itemDiscount(it))} off · Taxable value{" "}
+                        <span className="font-semibold text-foreground">₹{formatInrNumber(itemValue(it) - itemDiscount(it))}</span>
+                      </p>
+                    )}
+                  </div>
                   <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
                     <Field label="Service period">
                       <Input
@@ -895,10 +925,13 @@ export default function AdminQuotationsPage() {
                 </div>
               ))}
               <div className="border-t my-1" />
-              {(([["Total cost", k.totalCost], ["Surcharge", k.surcharge],
+              {(([["Total cost", k.totalCost],
+                ...(k.discount > 0 ? [["Discount", -k.discount]] : []),
+                ["Surcharge", k.surcharge],
+                ...(k.discount > 0 ? [["Taxable value", k.taxable]] : []),
                 ...(k.taxType === "CGST_SGST" ? [["CGST 9%", k.cgst], ["SGST 9%", k.sgst]] : [[k.taxType === "SEZ" ? "IGST (SEZ 0%)" : "IGST 18%", k.igst]]),
               ]) as [string, number][]).map(([l, v]) => (
-                <div key={l} className="flex justify-between"><span className="text-muted-foreground">{l}</span><span>₹{formatInrNumber(v)}</span></div>
+                <div key={l} className="flex justify-between"><span className="text-muted-foreground">{l}</span><span>{v < 0 ? "- " : ""}₹{formatInrNumber(Math.abs(v))}</span></div>
               ))}
               <div className="flex justify-between font-semibold border-t pt-2"><span>Grand total</span><span>₹{formatInrNumber(k.grandTotal)}</span></div>
               <p className="text-xs rounded bg-muted px-2 py-1">
